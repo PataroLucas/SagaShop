@@ -1,0 +1,25 @@
+# Engineering instructions
+
+Read [project state](PROJECT_STATE.md), [tasks](TASKS.md), [model routing](MODEL_ROUTING.md) and relevant [decisions](docs/adr/decisions.md) before acting. Use Brazilian Portuguese for owner communication, technical explanations, approval requests and learning guidance. Keep documentation, identifiers, wire formats, code and authorized conventional commit messages in English.
+
+## Authority
+
+1. Gate 1 was approved on 2026-12-27. Gate 2 was approved on 2026-12-27 for Phase 3, S1 (F1–F4) only. Implement local foundation tooling, isolated storage and broker topology, wire schemas, Ordering health probes and applicable tests. No business flows, later sprints, deployment or remote creation.
+2. Gate 1 requires explicit architecture approval. After that perform Phase 2 validation, including all open independent review and changes since preliminary review. Resolve Critical and High findings and stop for implementation approval.
+3. Gate 2 requires explicit implementation approval for the identified foundation sprint. Gate 3 starts only that authorized sprint. Every subsequent sprint needs owner authorization. Update state only from verified events.
+4. Obtain explicit approval for major design, service boundary, breaking wire changes, major dependencies, destructive data operations, irreversible actions, critical merges, remote pushes and paid infrastructure. Never process real payments, collect card data, enable overages, purchase credits, use separately billed APIs, evade restrictions or expose secrets. No frontend or application AI.
+5. Inspect Git status and preserve user changes. No force pushes, shared history rewrites, unrelated branch deletion, unrequested commits or destructive cleanup. Worktrees only when justified. Use only configured subscription access.
+
+## Engineering after approval
+
+- Respect domain ownership. No private cross-service DB access, shared domain entities or network calls inside local transactions. Keep code vertical, strictly typed, readable and small. Reject unexplained `any`, swallowed errors and unnecessary dependencies.
+- Validate boundaries and permissions, parameterize SQL, handle connection release and uncertain commits explicitly, use bounded timeouts, graceful shutdown, structured safe logs and correlation. No floating point for money. Never infer exactly-once delivery.
+- Keep idempotency, guarded transitions, inbox, durable outcome and outbox atomic where applicable. Respect [HTTP](docs/contracts/http.md) and [message](docs/contracts/messages.md) contracts. Do not redefine shared schemas or ownership independently.
+- Define tests before changing behavior. Run relevant unit, real integration, compatibility, E2E, concurrency, failure and performance checks after authorization. Require lint, strict type checking, build, security review and updated evidence. Never disable tests, invent executions or claim an unmeasured benchmark.
+- Critical work includes auth, authorization, security, payments, distributed transactions, stock races, consistency and destructive migrations. Require independent review and resolve serious findings before merge. Same-family review remains internal. Mark missing evidence UNVERIFIED and implemented work awaiting review IMPLEMENTED_PENDING_REVIEW.
+
+## Coordination
+
+The owner pinned S1 to OpenAI Codex GPT-6.3 Astra xhigh. No model downgrade or provider substitution. Keep the [S1 checkpoint](docs/handoffs/S1.md) current. On exhaustion pause for the same model to return. Other routing and fallback instructions are suspended. Give each worker ID, objective, role, preferred model and effort, phase, dependencies, context, exclusive allowed files, acceptance criteria, future checks and output. Only one writer per file. The lead resolves contradictions. Record provider and executed model separately from preferences. Before switching an unfinished task, follow the [handoff protocol](docs/handoffs/README.md). Update state, tasks and reviews at each boundary. Report task, phase, sprint, actual provider and model, requested effort, status, files, work, evidence, review, blockers and next action. For rerouting add old and new models, reason, quota group if known and handoff path.
+
+For each sprint closeout explain a trade-off, reproduce a failure and propose a debugging exercise. Done requires accepted scope, green applicable checks, independent critical review, documentation, evidence and an unrelated-change check.

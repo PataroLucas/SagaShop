@@ -1,0 +1,91 @@
+name: ${LAB:-shop-s1}
+x-node: &node
+  image: docker.io/library/node@sha256:4efb752c7d33702f7c9411ee09342c53b41dacc97fa06620593b20c33521bc7c
+  working_dir: /work/apps/ordering
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [data, messaging]
+  mem_limit: 384m
+  cpus: 1
+  stop_grace_period: 18s
+
+services:
+  db:
+    image: docker.io/library/postgres@sha256:e36f9d7e8a6e720033ec2c0e2592d0bcbdd805a9dc76f03345ff107388c4af79
+    entrypoint: [sh, /etc/shop/start-db.sh]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/bootstrap/admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=peer
+    tmpfs:
+      - /run/bootstrap
+      - /run/tls
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./.local/${LAB:-shop-s1}/db:/run/shop:ro
+      - ./infrastructure/compose:/etc/shop:ro
+      - ./infrastructure/compose/init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro
+    networks: [data]
+    mem_limit: 1g
+    cpus: 2
+    healthcheck:
+      test: [CMD, pg_isready, -h, localhost, -U, postgres]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  broker:
+    image: docker.io/library/rabbitmq@sha256:a76915b5d58877c562ebac0e5527818dc19b9339ed0c69059211c214e6def85e
+    hostname: broker
+    entrypoint: [sh, /etc/shop/start-broker.sh]
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: +S 2:2
+    tmpfs: [/run/tls]
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./.local/${LAB:-shop-s1}/broker:/run/shop:ro
+      - ./infrastructure/compose/start-broker.sh:/etc/shop/start-broker.sh:ro
+      - ./infrastructure/compose/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    networks: [messaging]
+    mem_limit: 768m
+    cpus: 2
+    healthcheck:
+      test: [CMD, su-exec, rabbitmq, rabbitmq-diagnostics, -q, check_running]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  ordering:
+    <<: *node
+    command: [node, dist/main.js]
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./apps/ordering/node_modules:/work/apps/ordering/node_modules:ro
+      - ./apps/ordering/dist:/work/apps/ordering/dist:ro
+      - ./apps/ordering/package.json:/work/apps/ordering/package.json:ro
+      - ./.local/${LAB:-shop-s1}/ordering:/run/shop:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/live').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  checks:
+    <<: *node
+    profiles: [checks]
+    command: [node, checks/run.mjs]
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./apps/ordering/node_modules:/work/apps/ordering/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./tests/integration:/work/apps/ordering/checks:ro
+      - ./.local/${LAB:-shop-s1}/checks:/run/shop:ro
+
+networks:
+  data:
+    internal: true
+  messaging:
+    internal: true
+volumes:
+  pgdata:
+  rabbitdata:

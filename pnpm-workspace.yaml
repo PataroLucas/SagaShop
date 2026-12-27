@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+engineStrict: true
+strictPeerDependencies: true
+saveExact: true
+allowBuilds:
+  esbuild: false
+minimumReleaseAgeStrict: true
