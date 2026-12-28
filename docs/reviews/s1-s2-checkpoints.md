@@ -58,7 +58,18 @@ To investigate stock or cart behavior, insert `bash tests/s3/check.sh` after `pn
 
 ## Review status
 
-The implementation remains **IMPLEMENTED_PENDING_REVIEW**. The [S1 record](s1.md) and [S2 record](s2.md) retain their original evidence. S2-F1 through S2-F4 remain open. These commits package existing work and do not resolve those findings. Independent critical review remains required before merge.
+The implementation remains **IMPLEMENTED_PENDING_REVIEW**. The [S1 record](s1.md) and [S2 record](s2.md) retain their original evidence. The original series ended with S2-F1 through S2-F4 open. The [subsequent corrections](s2.md#local-corrections) have separate local checks. Independent critical review remains required before merge.
+
+## S2 correction checkpoints
+
+Use the revision immediately before the suspected change in the temporary snapshot example above. Each row retains all earlier fixes. Earlier versions can reproduce the documented failures. Keep those runs isolated.
+
+| Suspected change | Last revision before it | Relevant code and check |
+| --- | --- | --- |
+| S2-F1 · Request admission | `cb943f38ad56` | [Server hooks](../../packages/runtime/src/server.ts) and [mTLS probes](../../tests/integration/callers.mjs) for unmatched routes and incomplete bodies |
+| S2-F2 · Public reads | `7af590af14f8` | [Source limits](../../apps/proxy/src/limits.ts) and [mixed traffic](../../apps/proxy/test/limits.test.ts) |
+| S2-F3 · Saturation and lab cleanup | `18c635e1a0fa` | [Password checks](../../apps/identity/test/password.test.ts), [Compose launcher](../../infrastructure/compose/s2.sh) and [signal checks](../../tests/integration/s2-lifecycle.mjs) |
+| S2-F4 · Logging and cursor files | `206311c9ed79` | [Runtime log fields](../../packages/runtime/src/log.ts), [Catalog startup](../../apps/catalog/src/main.ts) and [trace checks](../../tests/integration/s2-logs.mjs) |
 
 ## File inventory by commit
 

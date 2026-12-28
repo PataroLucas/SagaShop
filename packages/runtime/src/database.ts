@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { Pool, type PoolClient, type QueryResultRow } from 'pg'
+import { log } from './log.js'
 import { Capacity, permits } from './permits.js'
 
 function acquire(pool: Pool, remaining: number) {
@@ -30,7 +31,7 @@ export function database(service: 'identity' | 'catalog', privileges: string) {
     ssl: { ca: readFileSync('/run/shop/ca.crt'), rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     connectionTimeoutMillis: 200, lock_timeout: 500, statement_timeout: 1000, query_timeout: 1250,
   })
-  const disconnected = () => process.stdout.write(JSON.stringify({ service, event: 'database_disconnected' }) + '\n')
+  const disconnected = () => log(service, { operation: 'database', outcome: 'disconnected' })
   pool.on('error', disconnected)
 
   function query<T extends QueryResultRow>(sql: string, values: unknown[], gate = run) {

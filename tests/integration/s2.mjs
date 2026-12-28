@@ -1,9 +1,10 @@
+import { checkLogs } from './s2-logs.mjs'
 import { catalog } from './catalog.mjs'
 import { races } from './identity-races.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { request } from 'node:https'
 import { connect } from 'node:tls'
 import { decodeRequest, readResponse, validProblem } from '../../packages/contracts/dist/index.js'
@@ -97,6 +98,7 @@ async function identity() {
   await call('GET', '/v1/products/' + 'A'.repeat(130), 400)
   await call('GET', '/v1/categories?limit=1&limit=2', 400)
   const injected = 'f'.repeat(32)
+  sensitive.add(injected)
   const rejected = await call('GET', '/v1/sessions/current', 401, undefined, undefined, { 'x-trace-id': injected })
   assert.notEqual(rejected.body.traceId, injected)
   await call('POST', '/internal/v1/introspect', 404)
@@ -105,7 +107,7 @@ async function identity() {
   await call('POST', '/v1/users', 400, { ...account, permissions: ['catalog.write'] })
   await call('POST', '/v1/users', 415, account, undefined, { 'content-type': 'text/plain' })
   await call('POST', '/v1/users', 413, 'x'.repeat(32769))
-  await call('POST', '/v1/sessions', 401, account)
+  const denied = await call('POST', '/v1/sessions', 401, account, undefined, { 'x-trace-id': injected })
   assert.deepEqual((await signup(account)).body, {})
   assert.deepEqual((await signup({ ...account, email: account.email.toUpperCase() })).body, {})
   assert.equal(sql('SELECT count(*) FROM auth.users'), '1')
@@ -124,10 +126,13 @@ async function identity() {
   await call('DELETE', '/v1/sessions/current', 204, undefined, token)
   await current(token, 401)
   console.log('PASS HTTPS, host and trace checks, registration, login, current session and logout')
+  return denied.body.traceId
 }
 
 console.log('Isolated lab', LAB)
 execFileSync(process.execPath, ['infrastructure/compose/prepare.mjs'], { env })
+// Simulate a mounted secret written by a line-oriented tool in this fresh lab.
+appendFileSync('.local/' + LAB + '/catalog/cursor', '\n')
 // Signals do not run JS finally blocks by default. Restrict cleanup to this
 // randomly named project and keep the named database volume for inspection.
 let stopped = false
@@ -144,7 +149,7 @@ try {
   assert.match(published, /^127\.0\.0\.1:[1-9]\d{0,4}$/)
   port = Number(published.split(':')[1])
   if (Number(env.S2_TEST_PORT)) assert.equal(port, Number(env.S2_TEST_PORT))
-  await identity()
+  const deniedTrace = await identity()
   await races({ env, sql, credentials, signup, login, call, current, callers, grant })
   const staffToken = await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
   // Earlier catalog checks already consumed part of this source's public budget.
@@ -172,9 +177,8 @@ try {
   await call('DELETE', '/v1/products', 429)
   await call('GET', '/v1/sessions/%ZZ', 429)
   await call('GET', '/v1/products', 429)
-  const logs = compose('logs', '--no-color')
-  for (const value of sensitive) assert.ok(!logs.includes(value), 'Sensitive value in logs')
-  console.log('PASS source limit despite forwarded addresses and no credential material in logs')
+  console.log('PASS source limit despite forwarded addresses')
+  checkLogs({ compose, env, deniedTrace, sensitive })
 } finally {
   stop()
 }

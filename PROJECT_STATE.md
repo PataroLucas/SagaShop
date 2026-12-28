@@ -14,7 +14,7 @@
 | current_sprint | S3 |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
-| S2 | IMPLEMENTED_PENDING_REVIEW · [S2-F1–S2-F3 verified locally](docs/reviews/s2.md#local-corrections) · S2-F4 pending |
+| S2 | IMPLEMENTED_PENDING_REVIEW · [All four S2-INT fixes verified locally](docs/reviews/s2.md#local-corrections) · independent assessment pending |
 | implementation_review | [S1-INT corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) · [S2-INT completed on Gemini Carbon (High)](docs/reviews/s2.md#s2-technical-review) · S1-REV and S2-REV (route O/N) UNVERIFIED |
 | F1 | IMPLEMENTED_PENDING_REVIEW · [workspace checks](docs/handoffs/S1.md#progress) · [I3 internally verified](docs/reviews/s1.md#i3-correction) |
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
@@ -32,8 +32,9 @@
 - F4 connected the health-only Ordering process to PostgreSQL and RabbitMQ over TLS. Its initial workspace check passed 120 tests. The dedicated fault run verified saturation, startup without the broker, recovery from both dependency outages, migration lock contention and shutdown under an active request.
 - At [technical closeout](docs/reviews/s1.md#technical-closeout), I1–I3 passed internal verification, all 135 tests passed and the isolated F2 and F4 checks passed again. Clean copies reached worker readiness in 11,775 ms and 12,288 ms with cached images. The implementation fingerprint matched the I3 candidate.
 - S2 added a loopback HTTPS proxy, private mTLS, Identity and Catalog with separate migrations. A frozen clean copy passed 143 tests, lint, strict types, builds, audit and isolated [Docker checks](docs/reviews/s2.md). Only the proxy publishes a host port. The S1 and S2 projects remain separate. On 2026-12-28 the owner authorized Antigravity Gemini Carbon (High) (`C-high`) to execute technical review [S2-INT](docs/reviews/s2.md#s2-technical-review) at unchanged non-Markdown fingerprint `6f6ceb6a9bb858cbd795b4d2508bbce903c4239e2e450dda2d5163f6bf3995a5`. `S2-INT` verified Identity session/grant concurrency, Argon2id/digest storage, PostgreSQL TLSv1.3 and role boundaries, and returned **request changes** with one High (`S2-F1`), one Medium (`S2-F2`) and two Low (`S2-F3`, `S2-F4`) findings. Independent critical S2 review (`S2-REV` on route `O` or `N`) remains UNVERIFIED.
+- The four [S2 corrections](docs/reviews/s2.md#local-corrections) passed local HTTPS, source budget, password saturation, lab cleanup, cursor and log correlation checks. [Return points](docs/reviews/s1-s2-checkpoints.md#s2-correction-checkpoints) identify the revision before each change.
 - [S3 verification](docs/reviews/s3.md) passed the frozen install, lint, strict types, build, 129 Vitest tests in the committed B5 snapshot (143 in the wider working copy) and 18 integration tests with separate PostgreSQL databases and mTLS. Controlled peers supplied Identity and Catalog responses. The owner excluded S2 files and Git history from this work.
 
 ## Next action
 
-Review B3–B5 independently before merge. Verify real proxy, Identity and Catalog integration when the scope allows it. Finish the authorized S2 corrections and obtain independent review before merge. S4 requires a new owner decision.
+Obtain independent implementation reviews for S1, the corrected S2 candidate and B3–B5 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. S4 requires a new owner decision.

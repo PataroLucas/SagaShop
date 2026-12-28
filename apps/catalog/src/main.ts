@@ -3,7 +3,7 @@ import { database, serve, upstream } from '@shop/runtime'
 import { reads } from './reads.js'
 import { staff } from './staff.js'
 
-const key = readFileSync('/run/shop/cursor', 'utf8')
+const key = readFileSync('/run/shop/cursor', 'utf8').trim()
 if (!/^[0-9a-f]{64}$/.test(key)) throw Error('Invalid cursor key')
 const db = database('catalog', `
   has_table_privilege('store.products', 'SELECT') AND has_table_privilege('store.categories', 'SELECT')
