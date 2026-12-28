@@ -2,6 +2,8 @@
 
 **S2 · Local HTTPS, Identity and Catalog.** This repository implements a local distributed checkout in Node.js and strict TypeScript. Start with the [S2 lab guide](docs/handoffs/S2.md) and [verification record](docs/reviews/s2.md). The [S1 foundation](docs/reviews/s1.md#technical-closeout) remains available separately. Independent critical review is pending for both sprints.
 
+For a regression, compare the [S1 and S2 recovery checkpoints](docs/reviews/s1-s2-checkpoints.md) or the [S3 recovery checkpoints](docs/reviews/s3.md#recovery-checkpoints). Each guide lists the files, test coverage and a way to try a revision in isolation.
+
 The central question is what a buyer can safely conclude after a timeout. An accepted order consumes one cart revision. Inventory may still reject it, a simulated charge may need a refund, and cancellation can arrive before reservation. The proposed protocol makes each of these outcomes observable and recoverable.
 
 ## Review the approved design
