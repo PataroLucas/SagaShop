@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { decode, routes, type Envelope } from '@shop/contracts'
+import { activeSpan } from './traces.js'
 import type { Connection } from './database.js'
 
 export const schemas = { ordering: 'ordering', inventory: 'inventory', payment: 'payment' } as const
@@ -18,6 +19,9 @@ export async function enqueue(client: Connection, owner: Owner, intent: Intent, 
     throw Error('Invalid outbox intent')
   }
   const table = schemas[owner] + '.outbox'
-  await client.query(`INSERT INTO ${table} (message_id, op_id, route, envelope)
-    VALUES ($1, $2, $3, $4)`, [messageId, intent.opId, route, body])
+  const span = activeSpan()
+  span?.order(intent.orderId)
+  await client.query(`INSERT INTO ${table} (message_id, op_id, route, envelope${span ? ', traceparent' : ''})
+    VALUES ($1, $2, $3, $4${span ? ', $5' : ''})`,
+  [messageId, intent.opId, route, body, ...(span ? [span.header] : [])])
 }

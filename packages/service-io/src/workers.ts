@@ -4,6 +4,7 @@ import { connect, type Channel, type ChannelModel, type ConfirmChannel, type Mes
 import type { Delivery } from '@shop/contracts'
 import type { Database } from './database.js'
 import type { Owner } from './outbox.js'
+import { activeSpan, type Traces } from './traces.js'
 import { Reconnect } from './retry.js'
 import { relayOne, type Publish } from './relay.js'
 
@@ -27,7 +28,9 @@ function publisher(channel: ConfirmChannel, owner: Owner): Publish {
     }, 2000)
     channel.on('return', mark)
     try {
+      const span = activeSpan()
       channel.publish(owner + '.out', row.route, Buffer.from(row.envelope), {
+        ...(span ? { headers: { traceparent: span.header } } : {}),
         persistent: true, mandatory: true, messageId: row.message_id, contentType: 'application/json',
       }, (error: unknown) => {
         finish()
@@ -40,7 +43,7 @@ function publisher(channel: ConfirmChannel, owner: Owner): Publish {
   })
 }
 
-export function workers(db: Database, owner: Owner, jobs: Jobs) {
+export function workers(db: Database, owner: Owner, jobs: Jobs, traces?: Traces) {
   const credentials = {
     ca: readFileSync('/run/shop/broker-ca.crt'),
     password: readFileSync('/run/shop/broker', 'utf8').trim(),
@@ -65,14 +68,17 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
     const { consumerTag } = await channel.consume(owner + '.in', message => {
       if (!message) return fail()
       if (signal.aborted || paused()) return
-      const task = consume(db, { queue: owner + '.in', exchange: message.fields.exchange,
+      const span = traces?.start('receive', 'consumer', message.properties.headers?.traceparent)
+      const processDelivery = () => consume(db, { queue: owner + '.in', exchange: message.fields.exchange,
         routingKey: message.fields.routingKey, body: message.content })
+      const task = (span ? span.run(processDelivery) : processDelivery())
         .then(outcome => {
           if (outcome === 'quarantined') log('consumer', outcome)
           channel.ack(message)
+          span?.end(outcome, outcome === 'quarantined')
           retry.reset()
         })
-        .catch(fail)
+        .catch(() => { span?.end('retry', true); fail() })
         .finally(() => pending.delete(task))
       pending.add(task)
     }, { noAck: false })
@@ -111,7 +117,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
           publishing = true
           const send = publisher(channel, owner)
           while (!signal.aborted && !failed) {
-            const result = await relayOne(db, owner, send)
+            const result = await relayOne(db, owner, send, traces)
             if (result === 'nack') throw Error('Publication rejected')
             if (result !== 'confirmed' && result !== 'idle') log('relay', result)
             if (result === 'idle') await pause(100)

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { problem, type HttpResponse } from '@shop/contracts'
-import { enqueue, Failure, json, type Connection, type Database } from '@shop/service-io'
+import { activeSpan, enqueue, Failure, json, type Connection, type Database } from '@shop/service-io'
 import { compensate, forward, lineDigest, lock } from './workflow.js'
 import { minuteLimit } from './limits.js'
 import type { Item } from './cart.js'
@@ -9,7 +9,7 @@ const admitLookup = minuteLimit(120)
 const admitCancel = minuteLimit(30)
 const admitOrder = minuteLimit(10)
 const digest = (value: string) => createHash('sha256').update(value).digest()
-type Stored = { fingerprint: Buffer, status: 202 | 409, body: object, location: string | null }
+type Stored = { traceparent?: string | null, fingerprint: Buffer, status: 202 | 409, body: object, location: string | null }
 
 function response(status: 202 | 409, body: object, location: string | null): HttpResponse {
   if (status === 409) return { status, body, headers: { 'content-type': 'application/problem+json', 'cache-control': 'no-store' } }
@@ -46,14 +46,17 @@ export async function cancel(db: Database, subject: string, key: string, orderId
 
 async function keyed(db: Database, subject: string, key: string, action: 'create_order' | 'cancel_order',
   input: string[], execute: (client: Connection) => Promise<HttpResponse>, orderId?: string) {
+  const span = activeSpan()
   const identity = [subject, digest(key), action]
   const fingerprint = digest(JSON.stringify(['POST', ...input]))
   async function replay(client: Connection) {
     const { rows: [saved] } = await client.query<Stored>(`
-      SELECT fingerprint, status, body, location FROM ordering.requests
+      SELECT fingerprint, status, body, location${span ? ', traceparent' : ''} FROM ordering.requests
       WHERE subject = $1 AND action = $3 AND key_digest = $2`, identity)
     if (!saved) return
     if (!saved.fingerprint.equals(fingerprint)) throw new Failure('key_conflict')
+    span?.replay(saved.traceparent)
+    if ('orderId' in saved.body) span?.order(saved.body.orderId)
     return response(saved.status, saved.body, saved.location)
   }
   if (!orderId) {
@@ -67,8 +70,9 @@ async function keyed(db: Database, subject: string, key: string, action: 'create
       if (!owned.rowCount) throw new Failure('not_found')
     }
     const claim = await client.query(`
-      INSERT INTO ordering.requests (subject, action, key_digest, fingerprint)
-      VALUES ($1, $3, $2, $4) ON CONFLICT DO NOTHING`, [...identity, fingerprint])
+      INSERT INTO ordering.requests (subject, action, key_digest, fingerprint${span ? ', traceparent' : ''})
+      VALUES ($1, $3, $2, $4${span ? ', $5' : ''}) ON CONFLICT DO NOTHING`,
+    [...identity, fingerprint, ...(span ? [span.header] : [])])
     if (!claim.rowCount) {
       const winner = await replay(client)
       if (!winner) throw new Failure('retry_later')

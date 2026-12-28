@@ -14,6 +14,7 @@ import { peers, type ReadPeer } from './peer.js'
 
 export type { Consumer } from './workers.js'
 export { receive, Conflict } from './receive.js'
+export { activeSpan } from './traces.js'
 export { enqueue } from './outbox.js'
 export { Failure, Database, type ReadPeer }
 export type { Connection } from './database.js'
@@ -67,6 +68,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
   const traces = process.env.SHOP_TELEMETRY === '1' ? new Traces(service, collector(tls)) : undefined
+  const requiredVersion = traces ? { ordering: 6, inventory: 5, payment: 4 }[service] : migration
   const exporter = traces && setInterval(() => { void traces.flush() }, 200).unref()
   const spans = new WeakMap<object, Span>()
   app.addHook('onRequest', (req, reply, done) => {
@@ -106,13 +108,13 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     if (draining) throw new Failure('retry_later')
     const ready = await db.run('probe', async client => client.query(
       'SELECT 1 FROM foundation.migrations WHERE version = $2 AND current_user = $1 AND current_database() = $1',
-      [service, migration]))
+      [service, requiredVersion]))
     if (ready.rowCount !== 1) throw new Failure('retry_later')
     return { ready: true }
   }
   app.get('/ready', readiness)
   if (jobs) await readiness()
-  const background = jobs && workers(db, service, jobs)
+  const background = jobs && workers(db, service, jobs, traces)
   if (background) app.get('/workers/ready', async () => {
     if (!background.ready()) throw new Failure('retry_later')
     return readiness()

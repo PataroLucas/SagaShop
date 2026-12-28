@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { decode, type Envelope } from '@shop/contracts'
 import type { Connection, Database } from './database.js'
+import { activeSpan } from './traces.js'
 import { retryDelivery } from './retry.js'
 import { Failure } from './failure.js'
 import { schemas, type Owner } from './outbox.js'
@@ -71,6 +72,7 @@ export function receive(owner: Owner, handle: Handler, options: Options = {}): C
     if (!decoded || delivery.queue !== queue) {
       return db.transaction(client => quarantine(client, null, digest, 'invalid_delivery'), 'handler')
     }
+    activeSpan()?.message(decoded)
     const message = { ...decoded, orderId: decoded.orderId.toLowerCase(), opId: decoded.opId.toLowerCase() }
     try {
       return await retryDelivery(() => db.transaction(async client => {
