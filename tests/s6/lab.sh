@@ -40,4 +40,7 @@ case "$suite" in
   s6-short) outage 20 ;;
   s6-long) outage 300 ;;
   s6-repair) source tests/s6/repair.sh ;;
+  s6-pressure) source tests/s6/pressure.sh ;;
+  s6-restart) source tests/s6/restart.sh ;;
+  s6-faults) source tests/s6/faults.sh ;;
 esac

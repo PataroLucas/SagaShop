@@ -13,6 +13,7 @@
     "test": "pnpm run build:shared && pnpm run test:unit",
     "test:unit": "vitest run apps packages tests/unit",
     "build:s5": "pnpm --filter @shop/ordering... --filter @shop/inventory... --filter @shop/payment... run build",
+    "test:s6:faults": "pnpm build:s5 && bash tests/s3/lab.sh s6-faults && bash tests/s3/lab.sh s6-pressure && bash tests/s3/lab.sh s6-restart",
     "test:s6:repair": "pnpm build:s5 && bash tests/s3/lab.sh s6-repair",
     "test:s6:outages": "pnpm build:s5 && bash tests/s3/lab.sh s6-short && bash tests/s3/lab.sh s6-long",
     "test:s5": "pnpm build:s5 && bash tests/s3/lab.sh s5-payment && bash tests/s3/lab.sh s5 && bash tests/s3/lab.sh s5-broker",

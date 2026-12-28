@@ -9,7 +9,7 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
-  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
+  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair|s6-faults|s6-pressure|s6-restart) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
 if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
@@ -18,6 +18,10 @@ project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
   local status=$?
+  if [[ -n "${runner:-}" ]] && kill -0 "$runner" 2>/dev/null; then
+    lab stop -t 2 checks || echo "Test client stop failed" >&2
+    wait "$runner" || status=1
+  fi
   if [[ "$status" != 0 ]]; then lab logs --tail 30 inventory ordering || echo "Logs unavailable" >&2; fi
   lab down --volumes --timeout 18 || status=1
   rm -rf -- "$LAB_DIR"

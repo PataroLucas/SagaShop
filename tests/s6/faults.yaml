@@ -1,0 +1,7 @@
+services:
+  payment:
+    init: true
+    command: [node, --import, ./tests/s6/cuts.mjs, apps/payment/dist/main.js]
+    volumes:
+      - ../../tests/s6/cuts.mjs:/work/tests/s6/cuts.mjs:ro
+      - ${LAB_DIR}/events:/events

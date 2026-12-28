@@ -1,0 +1,6 @@
+services:
+  ordering:
+    command: [node, --import, ./tests/s6/cuts.mjs, apps/ordering/dist/s5.js]
+    volumes:
+      - ../../tests/s6/cuts.mjs:/work/tests/s6/cuts.mjs:ro
+      - ${LAB_DIR}/events:/events
