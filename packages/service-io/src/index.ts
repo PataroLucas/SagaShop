@@ -1,0 +1,148 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { TLSSocket } from 'node:tls'
+import Fastify from 'fastify'
+import {
+  decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
+} from '@shop/contracts'
+import { Database } from './database.js'
+import { Failure } from './failure.js'
+import { peers, type ReadPeer } from './peer.js'
+
+export { Failure, type Database, type ReadPeer }
+export type { Connection } from './database.js'
+
+export function json(status: number, body: unknown) {
+  return { status, body, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }
+}
+
+interface Context {
+  input: CheckedRequest
+  subject: string
+  traceId: string
+  key: string
+}
+type Action = (request: Context) => Promise<HttpResponse>
+type Routes = Partial<Record<HttpOperation, Action>>
+type Setup = (db: Database, read: ReadPeer) => Routes
+type Session = { subject: string, permissions: string[], absoluteExpiresAt: string }
+
+// decodeRequest intentionally returns only null for invalid input. Classify the
+// error for the cart API without ever sending a reparsed value to the handler.
+function rejected(operation: HttpOperation, body?: Buffer) {
+  if (operation === 'PUT /v1/cart/items/{sku}' && body) {
+    try {
+      const value: unknown = JSON.parse(body.toString())
+      if (value && typeof value === 'object' && 'qty' in value && typeof value.qty === 'number' &&
+          (!Number.isInteger(value.qty) || value.qty < 1 || value.qty > 99)) return new Failure('invalid_quantity')
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error
+    }
+  }
+  return new Failure('invalid_request')
+}
+
+export async function start(service: 'ordering' | 'inventory', setup: Setup) {
+  const log = (operation: string, outcome: string | number, traceId?: string) =>
+    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), service, operation, outcome, traceId }) + '\n')
+  const file = (name: string) => readFileSync('/run/shop/' + name)
+  const tls = { ca: file('ca.crt'), cert: file('server.crt'), key: file('server.key') }
+  const password = file('db').toString().trim()
+  if (!/^[a-f0-9]{64}$/.test(password)) throw Error('Invalid database credential')
+  const db = new Database(service, tls.ca, password, () => log('database', 'connection_error'))
+  const peer = peers(service, tls)
+  const app = Fastify({
+    https: { ...tls, requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
+    logger: false, requestIdHeader: false, genReqId: () => randomUUID().replaceAll('-', ''),
+    requestTimeout: 2000, connectionTimeout: 2000, bodyLimit: 32768,
+    exposeHeadRoutes: false, forceCloseConnections: 'idle',
+  })
+  app.removeAllContentTypeParsers()
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
+  app.addHook('onRequest', async (_, reply) => { reply.header('cache-control', 'no-store') })
+  app.addHook('onResponse', async (req, reply) => { log(req.routeOptions.url ?? 'unknown', reply.statusCode, req.id) })
+  app.setNotFoundHandler(() => { throw new Failure('not_found') })
+  app.setErrorHandler((error, req, reply) => {
+    const code = error instanceof Failure ? error.code :
+      error instanceof Error && 'statusCode' in error ?
+        error.statusCode === 413 ? 'body_too_large' : error.statusCode === 415 ? 'unsupported_media' : 'invalid_request'
+        : 'unexpected'
+    const result = problem(code, req.id, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
+    return reply.code(result.status).headers(result.headers).send(result.body)
+  })
+
+  let draining = false
+  app.get('/live', async () => ({ live: true }))
+  app.get('/ready', async () => {
+    if (draining) throw new Failure('retry_later')
+    const ready = await db.run('probe', async client => client.query(
+      'SELECT 1 FROM foundation.migrations WHERE version = 2 AND current_user = $1 AND current_database() = $1',
+      [service]))
+    if (ready.rowCount !== 1) throw new Failure('retry_later')
+    return { ready: true }
+  })
+
+  const routes = setup(db, peer.read)
+  let active = 0
+  for (const operation of Object.keys(routes) as HttpOperation[]) {
+    const [method, path] = operation.split(' ')
+    const { access } = httpContracts[operation]
+    const isPublic = typeof access === 'string'
+    app.route<{ Params: Record<string, string>, Querystring: Record<string, string>, Body: Buffer }>({
+      method: method as 'GET' | 'POST' | 'PUT' | 'DELETE',
+      url: path!.replace('{sku}', ':sku'),
+      async handler(req, reply) {
+        const socket = req.raw.socket
+        const caller = isPublic ? 'proxy' : 'ordering'
+        if (!(socket instanceof TLSSocket) || !socket.authorized ||
+          !socket.getPeerX509Certificate()?.checkHost(caller, { subject: 'never', wildcards: false })) {
+          throw new Failure('forbidden')
+        }
+        if (active >= 32) throw new Failure('retry_later')
+        active++
+        try {
+          const headers: Record<string, string> = {}
+          for (const field of ['authorization', 'content-type', 'idempotency-key']) {
+            const values = req.raw.headersDistinct[field]
+            if (values && values.length !== 1) throw new Failure('invalid_request')
+            if (values?.[0] !== undefined) headers[field] = values[0]
+          }
+          const authorization = headers.authorization
+          if (isPublic && !/^Bearer [A-Za-z0-9._~+/-]+=*$/i.test(authorization ?? '')) {
+            throw new Failure('unauthorized')
+          }
+          const input = decodeRequest(operation, {
+            params: req.params, query: req.query, headers, ...(req.body === undefined ? {} : { body: req.body }),
+          }, caller)
+          if (!input) throw rejected(operation, req.body)
+          let subject = ''
+          if (isPublic && authorization) {
+            const session = await peer.read('POST /internal/v1/introspect', { headers: { authorization } }) as Session
+            if (Date.parse(session.absoluteExpiresAt) <= Date.now()) throw new Failure('unauthorized')
+            if (access !== 'self' && !session.permissions.includes(access)) throw new Failure('forbidden')
+            subject = session.subject.toLowerCase()
+          }
+          const response = await routes[operation]!({
+            input, subject, traceId: req.id, key: headers['idempotency-key']?.toLowerCase() ?? '',
+          })
+          if (!validResponse(input, response)) throw Error('Response failed contract validation')
+          return reply.code(response.status).headers(response.headers ?? {}).send(response.body)
+        } finally {
+          active--
+        }
+      },
+    })
+  }
+  async function close() {
+    if (draining) return
+    draining = true
+    setTimeout(() => process.exit(1), 15000).unref()
+    await app.close()
+    peer.close()
+    await db.close()
+  }
+  process.once('SIGTERM', close)
+  process.once('SIGINT', close)
+  await app.listen({ host: '0.0.0.0', port: 8443 })
+  log('startup', 'listening')
+}

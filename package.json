@@ -8,10 +8,12 @@
   "packageManager": "pnpm@11.29.1",
   "scripts": {
     "lint": "eslint apps packages --max-warnings 0",
-    "typecheck": "pnpm -r run typecheck",
-    "test": "vitest run apps packages tests/unit",
+    "build:shared": "pnpm --filter @shop/service-io... run build",
+    "typecheck": "pnpm run build:shared && pnpm -r run typecheck",
+    "test": "pnpm run build:shared && pnpm run test:unit",
+    "test:unit": "vitest run apps packages tests/unit",
     "build": "pnpm -r run build",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm run test:unit && pnpm build"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
