@@ -7,8 +7,8 @@ The architecture passed Gate 1 on 2026-12-27. The owner approved S1 at Gate 2 an
 | 0 Discovery | — | Repository, environment, provider and scope record | Planning | Identify an unknown that would change the architecture. |
 | 1 System design | — | Design, internal challenge and preliminary independent review. Stop at Gate 1. | Planning | Explain how a 202 survives a lost response. |
 | 2 Independent validation | — | After architecture approval validate corrections and remaining review scope. Stop at Gate 2. | Review | Demonstrate the strongest remaining counterexample on paper. |
-| 3 Foundation | S1 | After implementation and sprint approval, deliver reproducible tooling, isolated data and transport and a working health path. | 4–7 | Remove one broker binding and distinguish a return from an ACK. |
-| 4 Core | S2 | Identity sessions, roles and public catalog on S1. | 5–8 | Revoke a staff role mid-request and explain the authorization boundary. |
+| 3 Foundation | S1 | Reproducible tooling, isolated data and transport and a working health path. [Technical closeout](docs/reviews/s1.md#technical-closeout) recorded, independent review pending. | 4–7 | Publish to an unbound key and distinguish a return from a positive confirm. |
+| 4 Core | S2 | HTTPS, Identity sessions, roles and Catalog. [Local evidence](docs/reviews/s2.md), review pending. | 9–14 | Revoke a staff role mid-request and explain the authorization boundary. |
 | 4 Core | S3 | Inventory adjustments, cart and server quote. [Isolated checks](docs/reviews/s3.md) passed, review pending. | 5–8 | Block a price response while editing the cart. |
 | 5 Distributed checkout | S4 | Durable ordering and all-or-none reservation with safe undo, internal fixtures only. | 6–10 | Make competing buyers request the same two SKUs in reverse order. |
 | 5 Distributed checkout | S5 | Simulated ledger, approval, decline, confirmation, compensation, cancellation, notices. Open checkout only when the complete path passes. | 7–12 | Lose a charge reply, deliver reversal first and explain the final ledger. |
@@ -19,7 +19,7 @@ The architecture passed Gate 1 on 2026-12-27. The owner approved S1 at Gate 2 an
 | 10 Documentation | S10a | Verify reproducible lab guide, ADR outcomes, failures and measured limits. | 2–4 | Have a fresh operator explain a failed saga from the guide. |
 | 11 Final review | S10b | Independent review, regression after corrections and final portfolio report. | 2–4 | Defend each service split with an observed failure or measured cost. |
 
-**Overall complexity is high.** Adding the ranges gives 45–79 focused days. The largest uncertainty is deterministic failure reproduction and safe recovery across three databases. Re-estimate after S1 and S5. Security, tests, documentation and observability start in each slice. Later phases deepen coverage. No production rollout is included.
+**Planning totals.** S2 through S10b sum to 45–78 focused days. Including the original S1 allowance gives 49–85 days across all sprints, up from 45–79. Actual S1 person-days were not tracked. The largest uncertainty is deterministic failure reproduction and safe recovery across three databases. Re-estimate after S5. No production rollout is included.
 
 ## Dependencies
 
@@ -61,3 +61,20 @@ Edges show technical dependencies. Each sprint still has its own approval gate. 
 - **F4.** Connect one Ordering process through a health-only vertical slice. Demonstrate pool admission limits with synthetic contention and reserved probe capacity. Separate liveness, worker readiness and degraded dependency reporting. Exercise bounded shutdown, migration bookkeeping, broker disconnect and startup twice from a clean checkout. With the broker unavailable, demonstrate that probes and the DB remain reachable while AMQP readiness fails.
 - **Evidence boundary.** F2–F4 cover only the applicable protocol and infrastructure parts of T02, T13, T15 and T17–T19. Exercise real broker routing with synthetic fixtures and private test queues. No customer data, order flow, business migration or mock payment behavior is needed. On the first version record that prior-version upgrade evidence is inapplicable. Require it as soon as a predecessor exists. Full saga and fault cases remain pending through S5 and S6.
 - **Exit.** Present reproducible evidence, resource observations, remaining risks, independent review of security-sensitive work and revised estimates. No cart, payment or checkout behavior in S1. Stop for S2 approval.
+
+## S2 estimate
+
+2026-12-27 · Phase 4 · **Authorized after S1 technical closeout**. Plan **9–14 focused days** for one developer, revised from 5–8. [S1](docs/reviews/s1.md#technical-closeout) supplies isolated databases, health checks and executable v1 contracts. The estimate includes authenticated HTTP, migrations, access controls and real concurrency tests. The revision makes those costs explicit.
+
+| Work | Days | Acceptance evidence |
+| --- | ---: | --- |
+| Local HTTPS and service identity | 1–2 | Loopback proxy, route allowlist, private mutual TLS, request limits and denial of wrong certificates or spoofed identity. |
+| B1 · Accounts and login | 2–3 | Identity migrations, generic registration and login failures, throttling, bounded Argon2id work measured under the memory cap. Disable the account or change credentials during login and prove no session is issued. |
+| B1 · Sessions and grants | 2–3 | Introspection, current session, logout, idle and absolute expiry, audited grants and atomic revocation. Race 50 reads at the activity threshold and observe at most one touch. |
+| B2 · Public browsing | 1–2 | Catalog migrations, active-only search, category filters and stable cursor pages on unchanged data. Fit the cursor and items within 32 KiB. |
+| B2 · Staff and private reads | 2 | Category and product edits, exact BRL prices, inactive products, caller restrictions, complete price batches and SKU existence. Race two writes at one version and require one winner and one 409. |
+| Joint verification and documentation | 1–2 | Run the applicable [T01–T03 scenarios](docs/testing/verification.md#scenario-matrix), verify redaction and recovery, record security evidence and allow for corrections. Public reads stay available during Identity failure. Protected writes fail with 503. |
+
+**Sequencing.** Start with transport and B1 (4–6 days for B1 alone). B2 public reads can proceed against the existing contracts. Complete B1 introspection before enabling staff operations in B2 (3–4 days for B2 alone). The estimate counts shared work once and assumes no parallel staffing. Use synthetic clients for Ordering and Inventory. Cart, quotes, stock mutations and checkout remain later work.
+
+**Uncertainty.** The lower end assumes the existing lab and contracts fit both services. The upper end allows for certificate setup, password hashing under load and repeatable session races. The [S2 run](docs/reviews/s2.md) exercised both the first authenticated Catalog write and the B1 contention schedules. Keep the range as a planning estimate. No developer-day measurement is available. Major dependency choices require approval. Independent critical review remains required before merge. Review scheduling and approval waits are excluded.

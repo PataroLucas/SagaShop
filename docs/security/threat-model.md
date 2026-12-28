@@ -15,7 +15,7 @@ Scope is a local teaching environment with synthetic users and money. Assets are
 
 ## Threat register and validation
 
-Mappings use the [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/). Each check is future work.
+Mappings use the [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/). See [S2 verification](../reviews/s2.md) for the tested subset.
 
 | Risk | Scenario | Prevention and detective control | Acceptance |
 | --- | --- | --- | --- |

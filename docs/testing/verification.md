@@ -1,6 +1,6 @@
 # Verification plan and failure matrix
 
-All cases are specifications. Nothing here has run. Each future run records revision, image versions, seed, timing, injected fault, request and trace IDs, sanitized state before and after, assertions and result. A timeout without evidence is inconclusive.
+These cases define the target system. The [S1 record](../reviews/s1.md) and [S2 record](../reviews/s2.md) document the subsets exercised so far. Each future run records revision, image versions, seed, timing, injected fault, request and trace IDs, sanitized state before and after, assertions and result. A timeout without evidence is inconclusive.
 
 ## Harness
 
