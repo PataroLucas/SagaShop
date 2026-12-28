@@ -4,7 +4,7 @@ Read [project state](PROJECT_STATE.md), [tasks](TASKS.md), [model routing](MODEL
 
 ## Authority
 
-1. Gate 1 was approved on 2026-12-27. Gate 2 was approved on 2026-12-27 for Phase 3, S1 (F1–F4) only. Implement local foundation tooling, isolated storage and broker topology, wire schemas, Ordering health probes and applicable tests. No business flows, later sprints, deployment or remote creation.
+1. Gate 1 and Gate 2 for S1 were approved on 2026-12-27. The owner subsequently authorized Phase 4, S2 (HTTPS, B1 Identity and B2 Catalog) on 2026-12-27. Start with HTTPS and Identity. Keep implementation local. No S3 or later work, deployment or remote creation. The pending S1 implementation review remains required before merge.
 2. Gate 1 requires explicit architecture approval. After that perform Phase 2 validation, including all open independent review and changes since preliminary review. Resolve Critical and High findings and stop for implementation approval.
 3. Gate 2 requires explicit implementation approval for the identified foundation sprint. Gate 3 starts only that authorized sprint. Every subsequent sprint needs owner authorization. Update state only from verified events.
 4. Obtain explicit approval for major design, service boundary, breaking wire changes, major dependencies, destructive data operations, irreversible actions, critical merges, remote pushes and paid infrastructure. Never process real payments, collect card data, enable overages, purchase credits, use separately billed APIs, evade restrictions or expose secrets. No frontend or application AI.

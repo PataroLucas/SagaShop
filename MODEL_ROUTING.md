@@ -2,7 +2,13 @@
 
 ## Active S1 override
 
-On 2026-12-27 the owner approved F1–F4 and required the current OpenAI Codex `gpt-6.3-astra` at xhigh for all ongoing work. Do not reduce effort, use cheaper models or transfer GPT work to another provider. Save progress in [S1](docs/handoffs/S1.md) and pause if the five-hour allowance runs out. Resume on the same route when available. The prior external review authorizations covered Phase 2 Markdown only. Independent implementation review stays pending. The fallback plans and time-based allocation changes below are historical and suspended.
+On 2026-12-27 the owner approved F1–F4 and required the current OpenAI Codex `gpt-6.3-astra` at xhigh for all ongoing work. Do not reduce effort, use cheaper models or transfer GPT work to another provider. Save progress in [S1](docs/handoffs/S1.md) or [S2](docs/handoffs/S2.md) as applicable and pause if the five-hour allowance runs out. Resume on the same route when available. The prior external review authorizations covered Phase 2 Markdown only. Independent implementation review stays pending. The fallback plans and time-based allocation changes below are historical and suspended.
+
+On 2026-12-27 the owner declined the proposed Gemini Neon xhigh exception via Antigravity for S1 review and recheck. Record only the [internal Codex review](docs/reviews/s1.md#s1-implementation-review). No external reviewer received S1 implementation files.
+
+On 2026-12-27 the owner authorized S2 starting with HTTPS and Identity. The same OpenAI Codex route executed HTTPS, B1 and B2 on `gpt-6.3-astra` at xhigh. No delegation, provider change or external implementation review took place during implementation.
+
+On 2026-12-28 (`America/Sao_Paulo`, past the `2026-12-28 00:00 UTC` boundary) the owner selected and explicitly authorized Antigravity Gemini Carbon (High) (`C-high`, effort `high`) to inspect the S2 source files and execute technical review [S2-INT](docs/reviews/s2.md#s2-technical-review), recorded in the [S2 handoff](docs/handoffs/S2.md#route-transfer-and-s2-int-record). Per owner decision, `S2-INT` is classified as an authorized technical review rather than formal critical sign-off; independent critical reviews `S1-REV` and `S2-REV` (on route `O` or `N`) remain pending and required before merge.
 
 ## Planning snapshot
 

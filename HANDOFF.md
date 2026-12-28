@@ -1,5 +1,7 @@
 # Handoff — `ecommerce-backend`
 
+> Historical transfer snapshot. The owner subsequently authorized S2. See the [current checkpoint](docs/handoffs/S2.md) and [project state](PROJECT_STATE.md) for local progress and review limits.
+
 ## 1. Estado atual
 - **Governança:** Gate 1 (arquitetura) e Gate 2 (apenas **Phase 3 / Sprint S1: `F1–F4`**) aprovados em 2026-12-27. Sprints `S2+` seguem bloqueadas.
 - **Documentação:** Fases 0, 1 e 2 concluídas em `README.md`, `PROJECT_STATE.md`, `TASKS.md`, `ROADMAP.md`, `MODEL_ROUTING.md` e `docs/**`.

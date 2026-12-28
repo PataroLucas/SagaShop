@@ -29,16 +29,25 @@ Coordinator writes all Markdown. Contributors own analysis in their replies only
 
 ## Implementation backlog
 
-P2-VAL is complete. Gate 2 approved F1–F4. See [S1 status and next steps](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. S4 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
+P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](docs/handoffs/S2.md) after the [S1 technical closeout](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. S4 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
 
 | ID / sprint | Depends on | Criticality · owner / preferred route | Exclusive future scope | Acceptance and required evidence |
 | --- | --- | --- | --- | --- |
-| F1 / S1 | P2-VAL, Gate 2 | Medium · A-xhigh | root manifests, CI, workspace config | Frozen clean install, independent type/lint/build checks, reject cross-app import, T19 |
-| F2 / S1 | F1 | Critical · A-xhigh | infrastructure, Compose, local role setup | TLS and least privilege, unroutable message alarm, persistence, T02/T15/T19 |
-| F3 / S1 | F1 | High · A-xhigh | packages/contracts and contract fixtures | Validate initial examples, fail breaking change, T13/T19 |
-| F4 / S1 | F2, F3 | Medium · A-xhigh | Ordering bootstrap, probes, baseline logging | Clean start, graceful close, degraded worker, no secret logs, T17–T19 |
-| B1 / S2 | F4 | Critical · Identity S + security A | identity service and own migrations | Register, login, revoke, separate grants, T01–T02 |
-| B2 / S2 | F4 | High · Catalog S | catalog and price contract | Stable filter pages, version conflicts, enforce B1 before staff access, T02–T03 |
+| F1 / S1 | P2-VAL, Gate 2 | Medium · A-xhigh | root manifests, CI, workspace config | Frozen clean install, independent type/lint/build checks, reject cross-app import, T19 · [IMPLEMENTED_PENDING_REVIEW](docs/handoffs/S1.md#progress) |
+| F2 / S1 | F1 | Critical · A-xhigh | infrastructure, Compose, local role setup, integration checks | TLS and least privilege, unroutable message alarm, persistence, T02/T15/T19 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md) |
+| F3 / S1 | F1 | High · A-xhigh | packages/contracts and contract fixtures | Validate initial examples, fail breaking change, T13/T19 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md#f3--wire-contracts) |
+| F4 / S1 | F2, F3 | Medium · A-xhigh | Ordering bootstrap, probes, baseline logging, integration checks | Clean start, graceful close, degraded worker, no secret logs, T17–T19 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md#f4--ordering-health) |
+| S1-INT / S1 | F1–F4 | High · lead A-xhigh | Local implementation review and reproduction evidence | [Corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) |
+| I1 / S1 | F3, S1-INT | High · A-xhigh | HTTP body validation and regression tests | Producer and readers agree at 32,768 and 32,769 UTF-8 bytes · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md#i1-correction) |
+| I2 / S1 | F4, S1-INT | Medium · A-xhigh | Ordering admission and regression tests | Admit a cancellation during a lookup burst, preserve lookup progress and enforce the existing limits · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md#i2-correction) |
+| I3 / S1 | F1, S1-INT | Medium · A-xhigh | Workspace lint rule and regression tests | Reject private type imports while allowing local types and the public contracts entry point · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s1.md#i3-correction) |
+| S1-REV / S1 | F1–F4 | Critical · independent reviewer | Implementation and security assessment | Deferred by [owner decision](docs/handoffs/S1.md#independent-review) · internal review only · independent verdict UNVERIFIED |
+| S1-CLOSE / S1 | F1–F4, I1–I3 | High · lead A-xhigh | Evidence, risks and S2 estimates | [Local closeout recorded](docs/reviews/s1.md#technical-closeout) · S1-REV deferred, formal exit pending |
+| HTTPS / S2 | F4, S2 approval | Critical · lead A-xhigh | Local proxy, certificates and transport | T02 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s2.md) · `S2-F1`/`S2-F2` open |
+| B1 / S2 | HTTPS | Critical · lead A-xhigh | identity service and own migrations | Register, login, revoke, separate grants, T01–T02 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s2.md) · `S2-F3` open |
+| B2 / S2 | HTTPS, B1 for staff access | High · lead A-xhigh | catalog and price contract | Stable filter pages, version conflicts, enforce B1 before staff access, T02–T03 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s2.md) · `S2-F4` open |
+| S2-INT / S2 | HTTPS, B1, B2 | Critical · C-high (owner-authorized reroute) | Technical implementation review and isolated reproductions | [Request changes: S2-F1–S2-F4 recorded](docs/reviews/s2.md#s2-technical-review) · fixes pending owner authorization |
+| S2-REV / S2 | HTTPS, B1, B2, S2-INT fixes | Critical · independent reviewer O / N | Independent security and implementation assessment | Pending · **UNVERIFIED** · required before critical merge |
 | B3 / S3 | B1, B2 | Critical · Inventory A-high | stock and adjustments | Deltas idempotent, owner check, held floor, T04 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | B4 / S3 | B1, B2 | High · Ordering S | cart module | Race edit, bounded lines and owner isolation, T02/T05 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | B5 / S3 | B3, B4 | High · Ordering S | quotes and private read adapters | Exact snapshots and expiry, advisory degradation, T03/T05/T06 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |

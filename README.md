@@ -1,6 +1,6 @@
 # E-commerce Backend
 
-**Gate 2 approved · S1 in progress.** This repository describes a local distributed checkout in Node.js and strict TypeScript. The owner approved Gate 1 on 2026-12-27. Only [the foundation sprint](ROADMAP.md) is authorized. Track runtime evidence in the [S1 checkpoint](docs/handoffs/S1.md).
+**S2 · Local HTTPS, Identity and Catalog.** This repository implements a local distributed checkout in Node.js and strict TypeScript. Start with the [S2 lab guide](docs/handoffs/S2.md) and [verification record](docs/reviews/s2.md). The [S1 foundation](docs/reviews/s1.md#technical-closeout) remains available separately. Independent critical review is pending for both sprints.
 
 The central question is what a buyer can safely conclude after a timeout. An accepted order consumes one cart revision. Inventory may still reject it, a simulated charge may need a refund, and cancellation can arrive before reservation. The proposed protocol makes each of these outcomes observable and recoverable.
 
@@ -17,7 +17,7 @@ The central question is what a buyer can safely conclude after a timeout. An acc
 
 ## System at a glance
 
-Fastify handles HTTP. Five private PostgreSQL databases share a local instance. RabbitMQ carries durable checkout commands and results. Docker Compose is the reference lab environment. All measurements are future targets.
+The S2 Docker Compose project publishes only the HTTPS proxy on loopback. Identity and Catalog use mutual TLS and separate PostgreSQL databases. The S1 project exercises Ordering probes and synthetic RabbitMQ deliveries. The table includes future responsibilities. Business performance targets remain unverified.
 
 | Service | Owns | Must never do |
 | --- | --- | --- |
@@ -34,4 +34,4 @@ Fastify handles HTTP. Five private PostgreSQL databases share a local instance. 
 1. Drop the approval message after Payment commits. Follow the order through expiry and refund, then deliver the original approval. Identify which IDs survive replay and which transaction prevents a second charge.
 2. Deliver cancellation before Inventory receives the first reserve command. Compare the stock and ledger histories with a cancellation after confirmation. Explain why both histories can end at the same net totals.
 
-See [engineering instructions](AGENTS.md), [provider routing](MODEL_ROUTING.md) and [current state](PROJECT_STATE.md) for continuation. No application run instructions apply at this stage.
+Follow the [local lab instructions](docs/handoffs/S1.md#run-ordering-and-repeat-the-f4-checks) to start Ordering and exercise its private health endpoints. Business endpoints remain outside S1. See [engineering instructions](AGENTS.md), [provider routing](MODEL_ROUTING.md) and [current state](PROJECT_STATE.md) for continuation.
