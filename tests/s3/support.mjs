@@ -51,6 +51,28 @@ const upstream = createServer({ ...tls('identity'), requestCert: true, rejectUna
     if (outcome === 'offline') return error('unexpected')
     return send({ sku: req.url.split('/').at(-1), active: false })
   }
+  if (req.url === '/internal/v1/availability' && process.env.FAKE_STOCK) {
+    assert.equal(caller, 'ordering')
+    const parts = []
+    for await (const chunk of req) parts.push(chunk)
+    const { items } = JSON.parse(Buffer.concat(parts))
+    if (peers.availability === 'offline') return error('unexpected')
+    const result = items.map(({ sku }) => ({ sku, available: sku === 'S' }))
+    return send({ items: await peers.availability(result) })
+  }
+  if (req.url === '/internal/v1/prices') {
+    assert.equal(caller, 'ordering')
+    const parts = []
+    for await (const chunk of req) parts.push(chunk)
+    const { skus } = JSON.parse(Buffer.concat(parts))
+    const offers = skus.map(sku => ({
+      sku, title: 'Product ' + sku, version: 2, currency: 'BRL', unitCents: sku === 'APRICOT' ? 123 : 5,
+    })).reverse()
+    if (peers.prices === 'offline') return error('unexpected')
+    if (peers.prices === 'inactive') return error('offer_unavailable')
+    if (peers.prices === 'reset') return req.socket.destroy()
+    return send({ offers: peers.prices ? await peers.prices(offers) : offers })
+  }
   error('not_found')
 })
 
@@ -79,7 +101,7 @@ export function call(host, path, { token, key, body, method = body ? 'POST' : 'G
 }
 before(async () => {
   await new Promise(resolve => upstream.listen(8443, '0.0.0.0', resolve))
-  for (const host of ['inventory', 'ordering']) {
+  for (const host of process.env.FAKE_STOCK ? ['ordering'] : ['inventory', 'ordering']) {
     for (let i = 0; ; i++) {
       try {
         if ((await call(host, '/ready')).status === 200) break

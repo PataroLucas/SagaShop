@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-export LAB_DIR LAB_USER
+export LAB_DIR LAB_USER ADVISORY_HOST=fixtures
 LAB_DIR=$(mktemp -d)
 LAB_USER="$(id -u):$(id -g)"
 project="shop-s3-$(openssl rand -hex 8)"
@@ -21,7 +21,7 @@ mkdir "$LAB_DIR"/{db,inventory,ordering,checks}
     -subj /CN=S3-test -keyout ca.key -out ca.crt 2>/dev/null
   for name in db inventory ordering proxy identity; do
     sans="DNS:$name"
-    if [[ "$name" == identity ]]; then sans="DNS:identity,DNS:catalog"; fi
+    if [[ "$name" == identity ]]; then sans="DNS:identity,DNS:catalog,DNS:inventory"; fi
     openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$name" \
       -keyout "$name.key" -out request.csr 2>/dev/null
     openssl x509 -req -in request.csr -CA ca.crt -CAkey ca.key -days 1 -out "$name.crt" \
@@ -62,3 +62,8 @@ for app in inventory ordering; do
 done
 lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks
+
+# Substitute a malicious or slow stock peer without exposing test hooks in the services.
+lab stop inventory
+ADVISORY_HOST=inventory lab run --rm --use-aliases --no-deps -e FAKE_STOCK=1 checks \
+  node --test --test-timeout=15000 tests/s3/advisory.mjs

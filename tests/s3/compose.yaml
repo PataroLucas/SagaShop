@@ -64,7 +64,7 @@ services:
       - ${LAB_DIR}/checks:/run/shop:ro
     networks:
       default:
-        aliases: [identity, catalog]
+        aliases: [identity, catalog, "${ADVISORY_HOST:-fixtures}"]
 
 networks:
   default: { internal: true }
