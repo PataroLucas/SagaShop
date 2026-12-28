@@ -1,5 +1,6 @@
 const limits = { http: 2, lookup: 1, probe: 1, handler: 2, relay: 1, timer: 1 } as const
-type Group = keyof typeof limits | 'cancel'
+const maxWaiters = 16
+export type Group = keyof typeof limits | 'cancel'
 type Waiter = { group: Group, enter: () => void }
 
 class Gate {
@@ -12,7 +13,10 @@ class Gate {
       this.available--
       return
     }
-    if (this.waiting.length >= 16) throw Error('capacity')
+    // Keep one place for the first cancellation. A mixed queue can use all places.
+    const lookupOnly = group === 'lookup' && this.waiting.every(waiter => waiter.group === 'lookup')
+    const limit = lookupOnly ? maxWaiters - 1 : maxWaiters
+    if (this.waiting.length >= limit) throw Error('capacity')
     await new Promise<void>((resolve, reject) => {
       const waiter = { group, enter: () => { clearTimeout(timer); resolve() } }
       const timer = setTimeout(() => {

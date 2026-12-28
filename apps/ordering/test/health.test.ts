@@ -61,3 +61,79 @@ it('shares one fair slot between cancellations and authenticated lookups', async
     permits.run(group, async () => { seen.push(group) })))
   expect(seen).toEqual(['lookup', 'cancel', 'lookup', 'cancel'])
 })
+
+it('admits a cancellation after a burst of 16 lookups and drains the accepted lookups in order', async () => {
+  const admission = new Admission()
+  const hold = Promise.withResolvers<void>()
+  const busy = admission.run('lookup', () => hold.promise)
+  const seen: (number | string)[] = []
+  const lookups = Array.from({ length: 15 }, (_, i) =>
+    admission.run('lookup', async () => { seen.push(i) }))
+  const overflow = expect(admission.run('lookup', async () => false)).rejects.toThrow('capacity')
+  const cancel = admission.run('cancel', async () => { seen.push('cancel') })
+  const full = expect(admission.run('cancel', async () => false)).rejects.toThrow('capacity')
+
+  hold.resolve()
+  await Promise.all([busy, ...lookups, overflow, cancel, full])
+  expect(seen).toEqual(['cancel', ...lookups.keys()])
+})
+
+it('uses all 16 places in a mixed queue and lets a lookup run between cancellations', async () => {
+  const admission = new Admission()
+  const hold = Promise.withResolvers<void>()
+  const busy = admission.run('lookup', () => hold.promise)
+  const seen: (number | string)[] = []
+  const cancellations = Array.from({ length: 15 }, (_, i) =>
+    admission.run('cancel', async () => { seen.push(i) }))
+  const lookup = admission.run('lookup', async () => { seen.push('lookup') })
+
+  hold.resolve()
+  await Promise.all([busy, ...cancellations, lookup])
+  expect(seen.slice(0, 3)).toEqual([0, 'lookup', 1])
+  expect(seen).toHaveLength(16)
+})
+
+it('keeps the last place available for another cancellation after a timeout', async () => {
+  vi.useFakeTimers()
+  try {
+    const admission = new Admission()
+    const hold = Promise.withResolvers<void>()
+    const busy = admission.run('lookup', () => hold.promise)
+    const waiting = Array.from({ length: 15 }, () => admission.run('lookup', async () => true))
+    const expired = expect(admission.run('cancel', async () => false, 10)).rejects.toThrow('capacity')
+    await vi.advanceTimersByTimeAsync(10)
+    await expired
+
+    const overflow = expect(admission.run('lookup', async () => false)).rejects.toThrow('capacity')
+    const replacement = admission.run('cancel', async () => true)
+    hold.resolve()
+    await Promise.all([busy, ...waiting, overflow, replacement])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('fails an outstanding readiness request if shutdown starts during the DB check', async () => {
+  const entered = Promise.withResolvers<void>()
+  const result = Promise.withResolvers<boolean>()
+  const { server, drain } = app(() => {
+    entered.resolve()
+    return result.promise
+  }, () => true)
+  const response = server.inject('/workers/ready').then(reply => reply.statusCode)
+  await entered.promise
+  drain()
+  result.resolve(true)
+  expect(await response).toBe(503)
+})
+
+it('bounds the probe queue and frees each slot after saturation', async () => {
+  const admission = new Admission()
+  const hold = Promise.withResolvers<void>()
+  const busy = admission.run('probe', () => hold.promise)
+  const waiting = Array.from({ length: 16 }, () => admission.run('probe', async () => true))
+  await expect(admission.run('probe', async () => false)).rejects.toThrow('capacity')
+  hold.resolve()
+  await busy
+  expect(await Promise.all(waiting)).toEqual(Array(16).fill(true))
+})
