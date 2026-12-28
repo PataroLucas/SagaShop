@@ -10,9 +10,9 @@
 | architecture_approved | true · Gate 1 approved on 2026-12-27 |
 | preliminary_independent_review_completed | true |
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
-| implementation_authorized | true · Gate 2 for S1 and subsequent owner approval for S2 on 2026-12-27 and S3 and S4 on 2026-12-28 |
+| implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3 and internal S4 approved on 2026-12-28 |
 | current_sprint | S4 |
-| S4 | [C1 and C2 verified locally](docs/reviews/s4.md) · backlog and disconnect checks passed · broker integration pending |
+| S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
 | S2 | IMPLEMENTED_PENDING_REVIEW · [All four S2-INT fixes verified locally](docs/reviews/s2.md#local-corrections) · independent assessment pending |
@@ -21,7 +21,7 @@
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
 | F3 | IMPLEMENTED_PENDING_REVIEW · [v1 contract evidence](docs/reviews/s1.md#f3--wire-contracts) · [I1 internally verified](docs/reviews/s1.md#i1-correction) |
 | F4 | IMPLEMENTED_PENDING_REVIEW · [Ordering health evidence](docs/reviews/s1.md#f4--ordering-health) · [I2 internally verified](docs/reviews/s1.md#i2-correction) |
-| application_validation | Ordering health and S2 portions of T01–T03 verified locally on Docker. End-to-end checkout and sustained operational targets remain UNVERIFIED. |
+| application_validation | Isolated S1 through S4 checks on Docker. Full buyer checkout, cross-sprint compatibility and sustained operational targets remain UNVERIFIED. |
 
 ## Evidence and open work
 
@@ -35,7 +35,8 @@
 - S2 added a loopback HTTPS proxy, private mTLS, Identity and Catalog with separate migrations. A frozen clean copy passed 143 tests, lint, strict types, builds, audit and isolated [Docker checks](docs/reviews/s2.md). Only the proxy publishes a host port. The S1 and S2 projects remain separate. On 2026-12-28 the owner authorized Antigravity Gemini Carbon (High) (`C-high`) to execute technical review [S2-INT](docs/reviews/s2.md#s2-technical-review) at unchanged non-Markdown fingerprint `6f6ceb6a9bb858cbd795b4d2508bbce903c4239e2e450dda2d5163f6bf3995a5`. `S2-INT` verified Identity session/grant concurrency, Argon2id/digest storage, PostgreSQL TLSv1.3 and role boundaries, and returned **request changes** with one High (`S2-F1`), one Medium (`S2-F2`) and two Low (`S2-F3`, `S2-F4`) findings. Independent critical S2 review (`S2-REV` on route `O` or `N`) remains UNVERIFIED.
 - The four [S2 corrections](docs/reviews/s2.md#local-corrections) passed local HTTPS, source budget, password saturation, lab cleanup, cursor and log correlation checks. [Return points](docs/reviews/s1-s2-checkpoints.md#s2-correction-checkpoints) identify the revision before each change.
 - [S3 verification](docs/reviews/s3.md) passed the frozen install, lint, strict types, build, 129 Vitest tests in the committed B5 snapshot (143 in the wider working copy) and 18 integration tests with separate PostgreSQL databases and mTLS. Controlled peers supplied Identity and Catalog responses. The owner excluded S2 files and Git history from this work.
+- [S4 verification](docs/reviews/s4.md) covers durable acceptance, key replay, a bounded backlog, all-or-none holds, expiry, commit, undo and private AMQPS delivery. Only the test client collects stock replies. The order stays RESERVING until orchestration is implemented in S5.
 
 ## Next action
 
-Obtain independent implementation reviews for S1, the corrected S2 candidate and B3–B5 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. Verify internal message delivery. S5 requires owner approval.
+Obtain independent implementation reviews for S1 through S4 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. S5 requires separate owner approval for simulated payment and orchestration. Keep public checkout closed until the complete path passes.

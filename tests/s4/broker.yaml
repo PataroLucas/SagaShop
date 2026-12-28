@@ -1,0 +1,25 @@
+services:
+  ordering:
+    environment:
+      S4_AMQP: '1'
+  inventory:
+    environment:
+      S4_AMQP: '1'
+  broker:
+    image: docker.io/library/rabbitmq@sha256:a76915b5d58877c562ebac0e5527818dc19b9339ed0c69059211c214e6def85e
+    hostname: broker
+    entrypoint: [sh, /etc/shop/start-broker.sh]
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: +S 2:2
+    tmpfs: [/run/tls, /var/lib/rabbitmq]
+    volumes:
+      - ${LAB_DIR}/.local/shop-s1-s4/broker:/run/shop:ro
+      - ../../infrastructure/compose/start-broker.sh:/etc/shop/start-broker.sh:ro
+      - ../../infrastructure/compose/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    mem_limit: 768m
+    cpus: 2
+    healthcheck:
+      test: [CMD, su-exec, rabbitmq, rabbitmq-diagnostics, -q, check_running]
+      interval: 3s
+      timeout: 5s
+      retries: 12

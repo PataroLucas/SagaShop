@@ -5,6 +5,7 @@ import Fastify from 'fastify'
 import {
   decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
 } from '@shop/contracts'
+import { workers, type Jobs } from './workers.js'
 import { Database } from './database.js'
 import { Failure } from './failure.js'
 import { peers, type ReadPeer } from './peer.js'
@@ -43,7 +44,7 @@ function rejected(operation: HttpOperation, body?: Buffer) {
   return new Failure('invalid_request')
 }
 
-export async function start(service: 'ordering' | 'inventory', setup: Setup, migration = 2) {
+export async function start(service: 'ordering' | 'inventory', setup: Setup, migration = 2, jobs?: Jobs) {
   const log = (operation: string, outcome: string | number, traceId?: string) =>
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), service, operation, outcome, traceId }) + '\n')
   const file = (name: string) => readFileSync('/run/shop/' + name)
@@ -74,13 +75,20 @@ export async function start(service: 'ordering' | 'inventory', setup: Setup, mig
 
   let draining = false
   app.get('/live', async () => ({ live: true }))
-  app.get('/ready', async () => {
+  async function readiness() {
     if (draining) throw new Failure('retry_later')
     const ready = await db.run('probe', async client => client.query(
       'SELECT 1 FROM foundation.migrations WHERE version = $2 AND current_user = $1 AND current_database() = $1',
       [service, migration]))
     if (ready.rowCount !== 1) throw new Failure('retry_later')
     return { ready: true }
+  }
+  app.get('/ready', readiness)
+  if (jobs) await readiness()
+  const background = jobs && workers(db, service, jobs)
+  if (background) app.get('/workers/ready', async () => {
+    if (!background.ready()) throw new Failure('retry_later')
+    return readiness()
   })
 
   const routes = setup(db, peer.read)
@@ -138,7 +146,7 @@ export async function start(service: 'ordering' | 'inventory', setup: Setup, mig
     if (draining) return
     draining = true
     setTimeout(() => process.exit(1), 15000).unref()
-    await app.close()
+    await Promise.all([app.close(), background?.close()])
     peer.close()
     await db.close()
   }

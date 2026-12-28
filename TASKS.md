@@ -54,6 +54,8 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | S3-REV / S3 | B3–B5 | Critical · independent reviewer | Security, SQL concurrency and integration assessment | Independent verdict and real service compatibility **UNVERIFIED** |
 | C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c1) · [recovery and admission](docs/reviews/s4.md#c1-recovery-and-admission) |
 | C2 / S4 | B5 | Critical · Inventory A-high | reservation, movement and expiry | Last-unit, undo-first, duplicate undo and commit races, T09–T11/T13–T14/T16 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c2) |
+| S4-INT / S4 | C1, C2 | Critical · lead A-xhigh | Internal AMQPS lab, relay and expiry worker | [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#internal-message-delivery) |
+| S4-REV / S4 | C1, C2, S4-INT | Critical · independent reviewer | Acceptance, lock order, replay, fencing and transport | Independent verdict **UNVERIFIED** · required before merge |
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 |
 | C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 |
 | R1 / S6 | C4 | Critical · reliability O | retry, repair and recovery suite | Recovery within N4, no silent loss, T13–T17/T20 |

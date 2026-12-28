@@ -6,7 +6,11 @@ LAB_DIR=$(mktemp -d)
 LAB_USER="$(id -u):$(id -g)"
 suite=${1:-s3}
 files=(-f tests/s3/compose.yaml)
-if [[ "$suite" == s4 ]]; then files+=(-f tests/s4/compose.yaml); fi
+case "$suite" in
+  s3) ;;
+  s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
+  *) exit 2 ;;
+esac
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
@@ -65,11 +69,15 @@ apply_migration() {
   grep -q "Migration $version checksum mismatch" "$LAB_DIR/drift"
 }
 for app in inventory ordering; do apply_migration "$app" 002; done
-if [[ "$suite" == s4 ]]; then
+if [[ "$suite" != s3 ]]; then
   apply_migration ordering 003
   apply_migration inventory 003
   cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
   cp "$LAB_DIR/inventory/db" "$LAB_DIR/checks/inventory.runtime"
+fi
+if [[ "$suite" == s4-broker ]]; then
+  source tests/s4/broker.sh
+  exit 0
 fi
 lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks

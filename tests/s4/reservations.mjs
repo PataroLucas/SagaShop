@@ -301,3 +301,23 @@ test('movement audit and live reservations reconcile every stock counter', async
   assert.deepEqual(rows, [])
   assert.equal((await db.query("SELECT 1 FROM inventory.reservations WHERE state='PENDING'")).rowCount, 0)
 })
+
+test('isolated handler failures quarantine on the fifth rollback and retain a delivery fence', async () => {
+  await adjust('POISON', 1)
+  const { reserve } = commands('POISON')
+  await db.query(`
+    CREATE FUNCTION inventory.reject_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'fixture'; END $$;
+    CREATE TRIGGER reject_fixture BEFORE INSERT ON inventory.movements
+      FOR EACH ROW WHEN (NEW.sku = 'POISON') EXECUTE FUNCTION inventory.reject_fixture()`)
+  try {
+    for (let i = 1; i <= 4; i++) await assert.rejects(deliver(reserve), { code: 'P0001' })
+    assert.equal(await deliver(reserve), 'quarantined')
+  } finally {
+    await db.query('DROP TRIGGER reject_fixture ON inventory.movements')
+  }
+  assert.equal(await deliver(reserve), 'duplicate')
+  assert.equal((await stock('POISON')).reserved, 0)
+  assert.equal((await db.query('SELECT 1 FROM inventory.delivery_failures')).rowCount, 0)
+  assert.equal((await db.query("SELECT 1 FROM inventory.quarantine WHERE reason='handler_failed'")).rowCount, 1)
+})

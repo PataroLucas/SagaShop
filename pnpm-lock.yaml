@@ -109,6 +109,9 @@ importers:
       '@shop/contracts':
         specifier: workspace:*
         version: link:../contracts
+      amqplib:
+        specifier: 2.4.5
+        version: 2.4.5
       fastify:
         specifier: 5.12.10
         version: 5.12.10

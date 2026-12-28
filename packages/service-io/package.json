@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@shop/contracts": "workspace:*",
+    "amqplib": "2.4.5",
     "fastify": "5.12.10",
     "pg": "8.23.1"
   },

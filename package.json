@@ -12,7 +12,7 @@
     "typecheck": "pnpm run build:shared && pnpm -r run typecheck",
     "test": "pnpm run build:shared && pnpm run test:unit",
     "test:unit": "vitest run apps packages tests/unit",
-    "test:s4": "pnpm build && bash tests/s3/lab.sh s4",
+    "test:s4": "pnpm build && bash tests/s3/lab.sh s4 && bash tests/s3/lab.sh s4-broker",
     "test:s3": "bash tests/s3/check.sh",
     "test:s2": "pnpm build && node tests/integration/s2.mjs",
     "build": "pnpm -r run build",
