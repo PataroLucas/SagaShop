@@ -4,8 +4,11 @@ umask 077
 export LAB_DIR LAB_USER ADVISORY_HOST=fixtures
 LAB_DIR=$(mktemp -d)
 LAB_USER="$(id -u):$(id -g)"
-project="shop-s3-$(openssl rand -hex 8)"
-lab() { docker compose -p "$project" -f tests/s3/compose.yaml "$@"; }
+suite=${1:-s3}
+files=(-f tests/s3/compose.yaml)
+if [[ "$suite" == s4 ]]; then files+=(-f tests/s4/compose.yaml); fi
+project="shop-$suite-$(openssl rand -hex 8)"
+lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
   local status=$?
   if [[ "$status" != 0 ]]; then lab logs --tail 30 inventory ordering || echo "Logs unavailable" >&2; fi
@@ -48,20 +51,27 @@ migrate() {
   lab exec -T -u postgres db sh -c '
     export PGPASSWORD=$(cat "/run/bootstrap/${1}_migrator") PGSSLMODE=verify-full PGSSLROOTCERT=/run/bootstrap/ca.crt
     exec psql -X -v ON_ERROR_STOP=1 -h db -U "${1}_migrator" -d "$1" -v checksum="$2"
-  ' sh "$1" "$2" < "apps/$1/migrations/002.sql"
+  ' sh "$1" "$2" < "apps/$1/migrations/$3.sql"
 }
-for app in inventory ordering; do
-  checksum=$(sha256sum "apps/$app/migrations/002.sql" | cut -d' ' -f1)
-  migrate "$app" "$checksum"
-  migrate "$app" "$checksum"
-  if migrate "$app" "$(printf '%064d' 0)" > "$LAB_DIR/drift" 2>&1; then
+apply_migration() {
+  local app=$1 version=$2 checksum
+  checksum=$(sha256sum "apps/$app/migrations/$version.sql" | cut -d' ' -f1)
+  migrate "$app" "$checksum" "$version"
+  migrate "$app" "$checksum" "$version"
+  if migrate "$app" "$(printf '%064d' 0)" "$version" > "$LAB_DIR/drift" 2>&1; then
     echo "Checksum drift accepted in $app" >&2
     exit 1
   fi
-  grep -q 'Migration 002 checksum mismatch' "$LAB_DIR/drift"
-done
+  grep -q "Migration $version checksum mismatch" "$LAB_DIR/drift"
+}
+for app in inventory ordering; do apply_migration "$app" 002; done
+if [[ "$suite" == s4 ]]; then
+  apply_migration ordering 003
+  cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
+fi
 lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks
+if [[ "$suite" == s4 ]]; then exit 0; fi
 
 # Substitute a malicious or slow stock peer without exposing test hooks in the services.
 lab stop inventory

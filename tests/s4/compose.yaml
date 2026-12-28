@@ -1,0 +1,10 @@
+# Overlay on the isolated PostgreSQL and mTLS fixtures in tests/s3.
+services:
+  ordering:
+    command: [node, apps/ordering/dist/s4.js]
+  checks:
+    command: [node, --test, --test-concurrency=1, --test-timeout=20000, tests/s4/suite.mjs]
+    volumes:
+      - ../../apps/ordering/dist:/work/apps/ordering/dist:ro
+      - ../../packages/service-io:/work/packages/service-io:ro
+      - ../../tests/s4:/work/tests/s4:ro

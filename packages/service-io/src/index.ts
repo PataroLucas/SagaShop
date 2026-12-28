@@ -9,7 +9,8 @@ import { Database } from './database.js'
 import { Failure } from './failure.js'
 import { peers, type ReadPeer } from './peer.js'
 
-export { Failure, type Database, type ReadPeer }
+export { enqueue } from './outbox.js'
+export { Failure, Database, type ReadPeer }
 export type { Connection } from './database.js'
 
 export function json(status: number, body: unknown) {
@@ -24,7 +25,7 @@ interface Context {
 }
 type Action = (request: Context) => Promise<HttpResponse>
 type Routes = Partial<Record<HttpOperation, Action>>
-type Setup = (db: Database, read: ReadPeer) => Routes
+export type Setup = (db: Database, read: ReadPeer) => Routes
 type Session = { subject: string, permissions: string[], absoluteExpiresAt: string }
 
 // decodeRequest intentionally returns only null for invalid input. Classify the
@@ -42,7 +43,7 @@ function rejected(operation: HttpOperation, body?: Buffer) {
   return new Failure('invalid_request')
 }
 
-export async function start(service: 'ordering' | 'inventory', setup: Setup) {
+export async function start(service: 'ordering' | 'inventory', setup: Setup, migration = 2) {
   const log = (operation: string, outcome: string | number, traceId?: string) =>
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), service, operation, outcome, traceId }) + '\n')
   const file = (name: string) => readFileSync('/run/shop/' + name)
@@ -76,8 +77,8 @@ export async function start(service: 'ordering' | 'inventory', setup: Setup) {
   app.get('/ready', async () => {
     if (draining) throw new Failure('retry_later')
     const ready = await db.run('probe', async client => client.query(
-      'SELECT 1 FROM foundation.migrations WHERE version = 2 AND current_user = $1 AND current_database() = $1',
-      [service]))
+      'SELECT 1 FROM foundation.migrations WHERE version = $2 AND current_user = $1 AND current_database() = $1',
+      [service, migration]))
     if (ready.rowCount !== 1) throw new Failure('retry_later')
     return { ready: true }
   })

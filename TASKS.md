@@ -29,7 +29,7 @@ Coordinator writes all Markdown. Contributors own analysis in their replies only
 
 ## Implementation backlog
 
-P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](docs/handoffs/S2.md) after the [S1 technical closeout](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. S4 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
+P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](docs/handoffs/S2.md) after the [S1 technical closeout](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. The owner authorized S4 C1 and C2 for internal fixtures on 2026-12-28. S5 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
 
 | ID / sprint | Depends on | Criticality · owner / preferred route | Exclusive future scope | Acceptance and required evidence |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | B4 / S3 | B1, B2 | High · Ordering S | cart module | Race edit, bounded lines and owner isolation, T02/T05 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | B5 / S3 | B3, B4 | High · Ordering S | quotes and private read adapters | Exact snapshots and expiry, advisory degradation, T03/T05/T06 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | S3-REV / S3 | B3–B5 | Critical · independent reviewer | Security, SQL concurrency and integration assessment | Independent verdict and real service compatibility **UNVERIFIED** |
-| C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 |
+| C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c1) |
 | C2 / S4 | B5 | Critical · Inventory A-high | reservation, movement and expiry | Last-unit, undo-first, duplicate undo and commit races, T09–T11/T13–T14/T16 |
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 |
 | C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 |

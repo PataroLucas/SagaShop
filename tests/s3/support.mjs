@@ -91,7 +91,7 @@ export function call(host, path, { token, key, body, method = body ? 'POST' : 'G
         try {
           assert.equal(res.headers['cache-control'], 'no-store')
           if ([429, 503].includes(res.statusCode)) assert.ok(Number(res.headers['retry-after']) > 0)
-          resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks)) })
+          resolve({ status: res.statusCode, ...(res.headers.location && { location: res.headers.location }), body: JSON.parse(Buffer.concat(chunks)) })
         } catch (error) { reject(error) }
       })
     })
