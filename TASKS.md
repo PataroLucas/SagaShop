@@ -59,7 +59,7 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s5.md#c3) |
 | C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s5.md#c4) · S2 integration excluded |
 | S5-REV / S5 | C3, C4 | Critical · independent reviewer | Payment effects, evidence, clocks, authorization, timers and transport | Independent verdict **UNVERIFIED** · required before merge |
-| R1 / S6 | C4 | Critical · reliability O | retry, repair and recovery suite | Recovery within N4, no silent loss, T13–T17/T20 · recovery, repair and crash windows verified · [IN_PROGRESS](docs/reviews/s6.md) |
+| R1 / S6 | C4 | Critical · reliability O | retry, repair and recovery suite | Recovery within N4, no silent loss, T13–T17/T20 · recovery, repair, crash windows and offline reconciliation verified · [IN_PROGRESS](docs/reviews/s6.md) |
 | O1 / S7 | R1 | Medium · operations N | telemetry profile and dashboards | Trace continuity, redaction and bounded exporter, T15/T18 |
 | H1 / S8 | R1 | Critical · security A | hardening and security suite | Negative matrix, key rotation, audit, T01–T02/T13/T19 |
 | Q1 / S9 | O1, H1 | High · QA H + performance N | tests, measurement reports | T01–T20, N1–N8 evidence and disposition |

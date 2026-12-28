@@ -32,3 +32,15 @@ Use only the disposable network created by `pnpm test:s6:repair`. The [driver](.
 | REISSUE | Missing Ordering compensation reply after escalation and five automatic retries, no pending attempt, last confirm at least 15 s old | Insert a new transport ID for the same undo operation. Retain the original attempt and both IDs. |
 
 A fresh valid ticket records the session principal, request, action, original ID, digest, replacement ID when applicable, decision and time in the same transaction. A reused ticket with changed input is denied. Normal runtime logins cannot invoke the repair function or unpark an intent directly. Replays outside the window require separate reconciliation. The age limit does not expire unsent automatic work.
+
+## S6 offline restore exercise
+
+Run `pnpm test:s6:restore` only with Docker Compose and the local synthetic checkout fixtures. The [controller](../../tests/s6/restore.sh) creates its own network. Its only inputs are generated inside that project. It never accepts an external database or backup path. It creates six new databases in the temporary PostgreSQL cluster, with one owner per database and no PUBLIC connect grant. It never replaces the original databases.
+
+1. Keep ingress closed. Capture early Inventory and Payment archives and an intermediate Ordering archive with an observed hold and two undo requests in transit. These three archives are deliberately inconsistent. Use them only for the negative tests.
+2. Finish the three synthetic journeys and drain outboxes. Stop the workers. Require two idle samples for all three quorum queues and verify the 14 routes. If messages remain, preserve the backlog and investigate it. The controller only recreates an empty broker.
+3. Take the coordinated dumps while all writers remain stopped. Verify the SHA-256 manifest for archives, queue state, bindings and the broker definition. Restore using single transactions in new databases. Recreate the drained broker from the lab definition. Recheck the topology before any probe.
+4. Compare each owner's read-only export to its retained source and reconcile the operations, amounts, decisions, receipts, stock, notices and safety flags across exports. A stale, partial or contradictory set fails the check. Never clear an incident from replay alone.
+5. In the deliberately inconsistent copies, process the undo without its original hold. Require quarantine and a pending review. For the matched set, probe duplicate delivery only in the copies. The replay path uses the owning runtime role. Leave generated replies isolated. Compare the original stores again after the probe.
+
+The lab removes its own temporary archives, credentials and databases on exit. This exercise covers Ordering, Inventory, simulated Payment and an empty broker. Recovery of Identity and Catalog, full-host loss, restore into another cluster and a live cutover remain unverified. Require a coordinated five-store recovery point and separate approval before a destructive cutover.

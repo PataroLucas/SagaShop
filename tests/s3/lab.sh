@@ -9,11 +9,11 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
-  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair|s6-faults|s6-pressure|s6-restart) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
+  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair|s6-faults|s6-pressure|s6-restart|s6-restore) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
 if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
-if [[ "$suite" == s6-repair ]]; then files+=(-f tests/s6/migrations.yaml); fi
+if [[ "$suite" == s6-repair || "$suite" == s6-restore ]]; then files+=(-f tests/s6/migrations.yaml); fi
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {

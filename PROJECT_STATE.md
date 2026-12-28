@@ -12,7 +12,7 @@
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
 | implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4, S5 and S6 approved on 2026-12-28 |
 | current_sprint | S6 |
-| S6 | [R1](docs/reviews/s6.md) IN_PROGRESS · recovery, repair, process cuts and queue pressure verified locally |
+| S6 | [R1](docs/reviews/s6.md) IN_PROGRESS · recovery, repair, process cuts and three-store restore verified locally |
 | S5 | IMPLEMENTED_PENDING_REVIEW · [C3 and C4 in the private lab](docs/reviews/s5.md) · S5-REV UNVERIFIED |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
