@@ -14,7 +14,7 @@
 | current_sprint | S3 |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
-| S2 | IMPLEMENTED_PENDING_REVIEW · [S2-F1 verified locally](docs/reviews/s2.md#local-corrections) · S2-F2–S2-F4 pending |
+| S2 | IMPLEMENTED_PENDING_REVIEW · [S2-F1–S2-F2 verified locally](docs/reviews/s2.md#local-corrections) · S2-F3–S2-F4 pending |
 | implementation_review | [S1-INT corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) · [S2-INT completed on Gemini Carbon (High)](docs/reviews/s2.md#s2-technical-review) · S1-REV and S2-REV (route O/N) UNVERIFIED |
 | F1 | IMPLEMENTED_PENDING_REVIEW · [workspace checks](docs/handoffs/S1.md#progress) · [I3 internally verified](docs/reviews/s1.md#i3-correction) |
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |

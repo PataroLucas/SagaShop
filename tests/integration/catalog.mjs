@@ -71,5 +71,8 @@ export async function catalog({ sql, credentials, signup, login, call, current, 
   token = await login(account)
   await put(admin + 'G', 403, product)
   await get('products/G', 404)
+  grant(subject, 'catalog.write', 'grant')
+  const staffToken = await login(account)
   console.log('PASS Catalog filters, cursor, byte limit, version race, audit, role and Identity outage')
+  return staffToken
 }

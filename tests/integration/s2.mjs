@@ -108,7 +108,17 @@ try {
   compose('up', '-d', '--wait', '--wait-timeout', '60')
   await identity()
   await races({ env, sql, credentials, signup, login, call, current, callers, grant })
-  await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
+  const staffToken = await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
+  // Earlier catalog checks already consumed part of this source's public budget.
+  for (let i = 0; i < 120; i++) {
+    const res = await call('GET', '/v1/products?limit=1', null)
+    if (res.status === 429) break
+    assert.equal(res.status, 200)
+  }
+  await call('GET', '/v1/products', 429)
+  await current(staffToken)
+  await call('GET', '/v1/admin/products/A', 200, undefined, staffToken)
+  console.log('PASS public read limit with session and staff reads still admitted')
   for (let i = 0; i <= 10; i++) {
     const res = await call('POST', '/v1/users', null, {}, undefined, { 'x-forwarded-for': '192.0.2.' + i })
     if (res.status === 429) break
