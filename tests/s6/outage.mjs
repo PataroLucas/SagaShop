@@ -24,6 +24,7 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
   let shed = 0
   let maxLag = 0
   let firstRefusal
+  let oldestMs
   // Schedule by monotonic time. A slow response cannot shift the next arrival.
   const pending = []
   const failures = []
@@ -37,7 +38,14 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
       const order = await place(request)
       if (!order) {
         assert.ok(long && at >= 29500, 'premature overload response')
-        firstRefusal ??= at
+        if (firstRefusal === undefined) {
+          firstRefusal = at
+          const { rows: [backlog] } = await ordering.query(`SELECT extract(epoch FROM
+            (clock_timestamp()-min(created_at)))*1000 AS ms FROM ordering.outbox
+            WHERE sent_at IS NULL AND retired_at IS NULL AND route='ReserveStock.v1'`)
+          oldestMs = Number(backlog.ms)
+          assert.ok(oldestMs >= 30000)
+        }
         shed++
         return
       }
@@ -51,7 +59,9 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
     if (long && i === 165) {
       assert.ok(shed > 0)
       assert.equal((await place(first)).id, accepted[0].id)
-      assert.equal((await cancel(accepted[0])).status, 202)
+      assert.notEqual(accepted[0].id, accepted[1].id)
+      assert.equal((await cancel(accepted[1])).status, 202)
+      assert.equal((await get(accepted[0])).body.status, 'RESERVING')
     }
   }
   await Promise.all(pending)
@@ -65,7 +75,7 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
     assert.equal((await ordering.query(`SELECT 1 FROM ordering.sagas WHERE escalation_at IS NOT NULL
       AND escalation_at >= compensation_started_at + interval '90 seconds'
       AND undo_reissues=0 AND reverse_reissues=0 AND next_check_at IS NOT NULL`)).rowCount, expected)
-    assert.equal((await get(accepted[0])).body.status, 'COMPENSATING')
+    for (const order of accepted.slice(0, 2)) assert.equal((await get(order)).body.status, 'COMPENSATING')
   }
   // Include broker startup time in the recovery budget.
   const downMs = elapsed()
@@ -82,7 +92,7 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
     JOIN ordering.sagas ON id=order_id WHERE id=ANY($1)`, [ids])
   assert.equal(rows.length, expected)
   for (const row of rows) {
-    const control = row.id === accepted[0].id
+    const control = row.id === accepted[1].id
     assert.equal(row.state, long ? control ? 'CANCELLED' : 'FAILED' : 'CONFIRMED')
     assert.equal(row.reason, long ? control ? 'BUYER_CANCELLED' : 'DEADLINE' : null)
     assert.equal(row.review_required, false)
@@ -101,5 +111,5 @@ test(`N4 recovers after ${seconds}s without RabbitMQ at five attempts per second
     assert.equal((await pool.query(`SELECT 1 FROM ${name}.outbox WHERE attempts>0 OR parked_at IS NOT NULL`)).rowCount, 0)
     assert.equal((await pool.query(`SELECT 1 FROM ${name}.quarantine`)).rowCount, 0)
   }
-  t.diagnostic(JSON.stringify({ seconds, total, accepted: expected, shed, maxLag, firstRefusal, downMs, recoveredMs }))
+  t.diagnostic(JSON.stringify({ seconds, total, accepted: expected, shed, maxLag, firstRefusal, oldestMs, downMs, recoveredMs }))
 })

@@ -13,7 +13,7 @@ case "$suite" in
   *) exit 2 ;;
 esac
 if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
-if [[ "$suite" == s6-repair || "$suite" == s6-restore ]]; then files+=(-f tests/s6/migrations.yaml); fi
+if [[ "$suite" == s6-* ]]; then files+=(-f tests/s6/migrations.yaml); fi
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {

@@ -1,6 +1,8 @@
 # E-commerce Backend
 
-**S5 · Private checkout lab.** Run `pnpm test:s5` for simulated payment, order confirmation, cancellation, compensation and buyer notifications. The [S5 guide](docs/reviews/s5.md) covers verification and recovery. Identity and Catalog use controlled fixtures. Public checkout stays closed.
+**S6 · Resilience lab.** Run `pnpm test:s6` for short outages, audited repair, process loss and offline restore. Use `pnpm test:s6:full` to include queue pressure, service restarts and a real five-minute outage. The [S6 guide](docs/reviews/s6.md) records the measurements and [recovery checkpoints](docs/reviews/s6.md#recovery-checkpoints). Public checkout stays closed.
+
+**S5 · Private checkout lab.** Run `pnpm test:s5` for simulated payment, order confirmation, cancellation, compensation and buyer notifications. The [S5 guide](docs/reviews/s5.md) covers verification and recovery. Identity and Catalog use controlled fixtures.
 
 The [S4 internal fixtures](docs/reviews/s4.md#reproduce-locally) exercise acceptance and reservations separately. Run `pnpm test:s5:payment` for the [simulated payment ledger](docs/reviews/s5.md#c3).
 

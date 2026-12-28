@@ -2,7 +2,7 @@
 source tests/s5/prepare-broker.sh
 files+=(-f tests/s6/compose.yaml)
 mkdir "$LAB_DIR/events"
-if [[ "$suite" == s6-repair || "$suite" == s6-restore ]]; then source tests/s6/migrate.sh; fi
+source tests/s6/migrate.sh
 
 # File barriers let the host control only its Compose project. The test process
 # receives neither a Docker socket nor host credentials.

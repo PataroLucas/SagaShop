@@ -12,7 +12,7 @@
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
 | implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4, S5 and S6 approved on 2026-12-28 |
 | current_sprint | S6 |
-| S6 | [R1](docs/reviews/s6.md) IN_PROGRESS · recovery, repair, process cuts and three-store restore verified locally |
+| S6 | [R1](docs/reviews/s6.md) IMPLEMENTED_PENDING_REVIEW · private recovery, repair and restore verified locally · S6-REV UNVERIFIED |
 | S5 | IMPLEMENTED_PENDING_REVIEW · [C3 and C4 in the private lab](docs/reviews/s5.md) · S5-REV UNVERIFIED |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
@@ -23,7 +23,7 @@
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
 | F3 | IMPLEMENTED_PENDING_REVIEW · [v1 contract evidence](docs/reviews/s1.md#f3--wire-contracts) · [I1 internally verified](docs/reviews/s1.md#i1-correction) |
 | F4 | IMPLEMENTED_PENDING_REVIEW · [Ordering health evidence](docs/reviews/s1.md#f4--ordering-health) · [I2 internally verified](docs/reviews/s1.md#i2-correction) |
-| application_validation | Isolated S1 through S5 checks on Docker. Real S2 registration through checkout and sustained operational targets remain UNVERIFIED. |
+| application_validation | Isolated S1 through S6 checks on Docker. N4 passed in the private checkout lab. Real S2 registration through checkout and sustained operational targets remain UNVERIFIED. |
 
 ## Evidence and open work
 
@@ -39,7 +39,8 @@
 - [S3 verification](docs/reviews/s3.md) passed the frozen install, lint, strict types, build, 129 Vitest tests in the committed B5 snapshot (143 in the wider working copy) and 18 integration tests with separate PostgreSQL databases and mTLS. Controlled peers supplied Identity and Catalog responses. The owner excluded S2 files and Git history from this work.
 - [S4 verification](docs/reviews/s4.md) covers durable acceptance, key replay, a bounded backlog, all-or-none holds, expiry, commit, undo and private AMQPS delivery. The standalone S4 lab uses a test reply consumer.
 - [S5 verification](docs/reviews/s5.md) covers simulated Payment, Ordering orchestration, decline, deadlines, both compensation results, cancellation, history and notifications. The owner explicitly kept S2 out of scope and public checkout closed. Only the private lab uses these routes.
+- [S6 verification](docs/reviews/s6.md) passed 18 private recovery checks, 75 S3–S5 regression checks and 166 unit tests. In the final run, recovery took 15.537 s after a 20 s broker interruption and 25.910 s after a five-minute interruption. The three checkout databases and an empty broker were restored offline. No public cutover or S2 changes were performed.
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S5 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. Finish the R1 recovery drills and record their verification boundaries.
+Obtain independent implementation reviews for S1 through S6 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. The next implementation item is O1 in S7, pending owner authorization.

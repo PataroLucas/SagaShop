@@ -23,8 +23,8 @@ async function parked(order, type, owner = 'ordering') {
   })
 }
 
-async function connectOperator(owner = 'ordering') {
-  const operator = new Client({ host: 'db', database: owner, user: owner + '_replay',
+async function connectOperator(owner = 'ordering', database = owner) {
+  const operator = new Client({ host: 'db', database, user: owner + '_replay',
     ssl: { ca: readFileSync('/run/shop/ca.crt') }, password: readFileSync('/run/shop/' + owner + '.replay', 'utf8').trim(),
     connectionTimeoutMillis: 2000, statement_timeout: 2000 })
   await operator.connect()
@@ -38,6 +38,8 @@ test('repair requires a separate principal, a matching digest and a still-requir
   const repair = async (row, action, id = randomUUID(), fingerprint = digest(row.envelope)) =>
     (await operator.query(sql, [id, row.message_id, action, fingerprint])).rows[0].result
   try {
+    await assert.rejects(connectOperator('ordering', 'payment'), { code: '42501' })
+    await assert.rejects(operator.query('DELETE FROM ordering.repair_audit WHERE false'), { code: '42501' })
     await stock('ROUTE', 2)
     const old = await buy('ROUTE')
     const live = await buy('ROUTE')
@@ -53,7 +55,28 @@ test('repair requires a separate principal, a matching digest and a still-requir
     assert.equal(await repair(b, 'RESUME'), 'DENIED')
     await ordering.query('UPDATE ordering.outbox SET created_at=clock_timestamp() WHERE message_id=$1', [b.message_id])
     assert.equal(await repair(b, 'RESUME', randomUUID(), digest('wrong')), 'DENIED')
-    await cancel(old)
+    assert.equal((await cancel(old)).status, 202)
+    const undo = await parked(old, 'UndoStock')
+    assert.equal(await repair(undo, 'RETIRE'), 'DENIED')
+    assert.equal(await repair(undo, 'REISSUE'), 'DENIED')
+    const saga = async () => (await ordering.query('SELECT * FROM ordering.sagas WHERE order_id=$1', [old.id])).rows[0]
+    await until('one fence', async () => (await saga()).payment_safe)
+    await ordering.query(`UPDATE ordering.sagas SET compensation_started_at=clock_timestamp()-interval '91 seconds',
+      next_check_at=clock_timestamp() WHERE order_id=$1`, [old.id])
+    await until('escalation with a parked undo', async () => (await saga()).escalation_at)
+    const { escalation_at } = await saga()
+    await ordering.query('UPDATE ordering.sagas SET next_check_at=clock_timestamp() WHERE order_id=$1', [old.id])
+    await until('subsequent timer check', async () => (await ordering.query(
+      'SELECT FROM ordering.sagas WHERE order_id=$1 AND next_check_at>clock_timestamp()', [old.id])).rowCount)
+    const pending = await saga()
+    assert.deepEqual(pending.escalation_at, escalation_at)
+    assert.equal(pending.undo_reissues, 0)
+    assert.equal(pending.stock_safe, false)
+    assert.equal((await get(old)).body.status, 'COMPENSATING')
+    assert.equal((await ordering.query('SELECT FROM ordering.outbox WHERE op_id=$1', [undo.op_id])).rowCount, 1)
+    signal('bind-UndoStock')
+    await barrier('bound-UndoStock')
+    assert.equal(await repair(undo, 'RESUME'), 'RESUMED')
     await until('both fences', async () => (await get(old)).body.status === 'CANCELLED')
     assert.equal(await repair(a, 'RESUME'), 'DENIED')
     assert.equal(await repair(a, 'RETIRE'), 'RETIRED')
@@ -85,7 +108,7 @@ test('repair requires a separate principal, a matching digest and a still-requir
     assert.equal(rows[0].envelope, a.envelope)
     assert.ok(!rows[1].retired_at && rows[1].sent_at)
     assert.equal(rows[1].envelope, b.envelope)
-    assert.equal((await ordering.query("SELECT 1 FROM ordering.repair_audit WHERE outcome='RESUMED' AND actor='ordering_replay'")).rowCount, 1)
+    assert.equal((await ordering.query("SELECT 1 FROM ordering.repair_audit WHERE outcome='RESUMED' AND actor='ordering_replay'")).rowCount, 2)
   } finally {
     await operator.end()
   }
