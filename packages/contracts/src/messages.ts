@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { amount, array, currency, id, instant, oneOf, quantity, record, sku, validator } from './schema.js'
+import { amount, array, currency, id, instant, oneOf, parseWireBody, quantity, record, sku, validator } from './schema.js'
 
 const stock = ['ordering', 'inventory.in'] as const
 const charge = ['ordering', 'payment.in'] as const
@@ -72,7 +72,6 @@ const ajv = validator(true)
 const readers = new Map((Object.keys(routes) as MessageType[]).map(type => [
   type + '.v1', { type, valid: ajv.compile<Envelope>(messageSchema(type)) },
 ]))
-const decoder = new TextDecoder('utf-8', { fatal: true })
 
 function consistent({ type, payload }: Envelope) {
   if (type === 'StockUndone' && Object.hasOwn(payload, 'priorState')) {
@@ -95,15 +94,10 @@ function consistent({ type, payload }: Envelope) {
  */
 export function decode({ body, exchange, routingKey, queue }: Delivery): Envelope | null {
   const reader = readers.get(routingKey)
-  if (!reader || body.byteLength > 32768) return null
+  if (!reader) return null
   const [producer, target] = routes[reader.type]
   if (exchange !== producer + '.out' || queue !== target) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(decoder.decode(body))
-  } catch {
-    return null
-  }
+  const parsed = parseWireBody(body)
   if (!reader.valid(parsed) || parsed.orderId !== parsed.correlationId || !consistent(parsed)) return null
   return parsed
 }

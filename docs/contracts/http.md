@@ -1,6 +1,8 @@
 # HTTP contract · v1
 
-Design baseline for [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html). All public paths below are prefixed with `/v1`. HTTPS JSON, UTF-8, UTC RFC 3339 timestamps, UUID IDs and positive integer versions unless stated. Request fields are required except `?`, unknown write fields rejected. No arbitrary URLs, HTML or customer-supplied totals. Body limit 32 KiB. Responses with user data or credentials use `Cache-Control: no-store`. No payment endpoint.
+Design baseline for [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html). All public paths below are prefixed with `/v1`. HTTPS JSON, UTF-8, UTC RFC 3339 timestamps, UUID IDs and positive integer versions unless stated. Request fields are required except `?`, unknown write fields rejected. No arbitrary URLs, HTML or customer-supplied totals. Responses with user data or credentials use `Cache-Control: no-store`. No payment endpoint.
+
+Request and response bodies may contain at most 32 KiB (32,768 UTF-8 bytes), including JSON escapes and optional fields. The contract helpers measure compact JSON for object values. Adapters must enforce the limit on the actual bytes sent and pass the original bytes to readers. A page may contain fewer items than requested to fit the limit. Include `nextCursor` when more items remain and count it within the same budget.
 
 ## Access and operations
 
@@ -55,6 +57,7 @@ Idempotency-Key: 8b87e3aa-8a56-4902-9d9b-000000000001
 HTTP/1.1 202 Accepted
 Location: /v1/orders/c77cd7ec-d441-4100-8212-000000000001
 Content-Type: application/json
+Cache-Control: no-store
 
 {"orderId":"c77cd7ec-d441-4100-8212-000000000001","status":"RESERVING"}
 ```

@@ -71,3 +71,9 @@ it('ignores additive fields in decoded output and rejects unsafe monetary values
     expect(decode(delivery('AuthorizePayment', { ...money, amountCents }))).toBeNull()
   }
 })
+
+it('does not round fractional wire amounts into whole centavos', () => {
+  const msg = delivery('AuthorizePayment', money)
+  const body = Buffer.from(msg.body.toString().replace('"amountCents":1', '"amountCents":1.00000000000000001'))
+  expect(decode({ ...msg, body })).toBeNull()
+})
