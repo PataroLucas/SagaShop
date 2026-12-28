@@ -55,6 +55,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  apps/proxy:
+    dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@shop/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+
   packages/contracts:
     dependencies:
       ajv:
