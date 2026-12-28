@@ -24,6 +24,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12))
 
+  apps/catalog:
+    dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@shop/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+
   apps/identity:
     dependencies:
       '@shop/contracts':
