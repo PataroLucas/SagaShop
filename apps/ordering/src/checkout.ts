@@ -41,13 +41,7 @@ export async function checkout(db: Database, subject: string, key: string, quote
       if (!winner) throw new Failure('retry_later')
       return winner
     }
-    // Count parked work until it is explicitly retired. Do not scan sent history.
-    const { rows: [work] } = await client.query<{ full: boolean }>(`
-      SELECT count(*) >= 1000 OR COALESCE(min(created_at) <= clock_timestamp() - interval '30 seconds', false) AS full
-      FROM (SELECT created_at FROM ordering.outbox
-        WHERE sent_at IS NULL AND retired_at IS NULL AND route = 'ReserveStock.v1'
-        ORDER BY created_at LIMIT 1000) pending`)
-    if (work?.full) throw new Failure('retry_later')
+    await checkBacklog(client)
     admit(subject)
     const result = await accept(client, subject, quoteId, traceId)
     await client.query(`
@@ -56,6 +50,16 @@ export async function checkout(db: Database, subject: string, key: string, quote
     [...identity, result.status, result.body, result.headers?.location ?? null])
     return result
   })
+}
+
+async function checkBacklog(client: Connection) {
+  // Count parked work until it is explicitly retired. Do not scan sent history.
+  const { rows: [work] } = await client.query<{ full: boolean }>(`
+    SELECT count(*) >= 1000 OR COALESCE(min(created_at) <= clock_timestamp() - interval '30 seconds', false) AS full
+    FROM (SELECT created_at FROM ordering.outbox
+      WHERE sent_at IS NULL AND retired_at IS NULL AND route = 'ReserveStock.v1'
+      ORDER BY created_at LIMIT 1000) pending`)
+  if (work?.full) throw new Failure('retry_later')
 }
 
 async function accept(client: Connection, subject: string, quoteId: string, traceId: string) {
@@ -70,7 +74,11 @@ async function accept(client: Connection, subject: string, quoteId: string, trac
   [subject, cart.id, quote.cart_version])
   if (used) return problem('revision_consumed', traceId, { orderId: used.id })
 
-  // Sample the database clock after both locks. A committed 409 must have no order side effects.
+  // Serialize the final admission check across carts. READ COMMITTED needs a separate
+  // statement after the wait to see the winning intent. Replays never take this lock.
+  await client.query('SELECT pg_advisory_xact_lock(41001)')
+  await checkBacklog(client)
+  // Sample the database clock after all decision locks. A committed 409 must have no order side effects.
   const { rows: [decision] } = await client.query<{ at: string, expired: boolean }>(`
     WITH decision AS (SELECT clock_timestamp() AS at)
     SELECT at::text, at >= expires_at AS expired FROM ordering.quotes, decision WHERE id = $1`, [quoteId])

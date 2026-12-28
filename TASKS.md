@@ -52,7 +52,7 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | B4 / S3 | B1, B2 | High · Ordering S | cart module | Race edit, bounded lines and owner isolation, T02/T05 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | B5 / S3 | B3, B4 | High · Ordering S | quotes and private read adapters | Exact snapshots and expiry, advisory degradation, T03/T05/T06 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
 | S3-REV / S3 | B3–B5 | Critical · independent reviewer | Security, SQL concurrency and integration assessment | Independent verdict and real service compatibility **UNVERIFIED** |
-| C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c1) |
+| C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c1) · [recovery and admission](docs/reviews/s4.md#c1-recovery-and-admission) |
 | C2 / S4 | B5 | Critical · Inventory A-high | reservation, movement and expiry | Last-unit, undo-first, duplicate undo and commit races, T09–T11/T13–T14/T16 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#c2) |
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 |
 | C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 |

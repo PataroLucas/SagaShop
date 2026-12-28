@@ -76,9 +76,10 @@ const upstream = createServer({ ...tls('identity'), requestCert: true, rejectUna
   error('not_found')
 })
 
-export function call(host, path, { token, key, body, method = body ? 'POST' : 'GET', caller = 'proxy', headers = {} } = {}) {
+export function call(host, path, { token, key, body, method = body ? 'POST' : 'GET', caller = 'proxy', headers = {}, signal } = {}) {
   return new Promise((resolve, reject) => {
-    const req = request({ host, path, port: 8443, method, ...tls(caller), signal: AbortSignal.timeout(4000),
+    const req = request({ host, path, port: 8443, method, ...tls(caller),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000),
       headers: {
         ...(token ? { authorization: token } : {}), ...(key ? { 'idempotency-key': key } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}), ...headers,

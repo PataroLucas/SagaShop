@@ -200,3 +200,89 @@ test('50 separate claimants at an isolated high limit consume just one revision'
   assert.equal(losers.length, 49)
   assert.ok(losers.every(r => r.body.orderId === winners[0].body.orderId))
 })
+
+test('disconnect before the order commits, then recover the original 202 after expiry', async () => {
+  const { token, quoteId, key } = await basket()
+  const lock = await db.connect()
+  try {
+    await lock.query('BEGIN')
+    await lock.query('SELECT id FROM ordering.carts WHERE id=(SELECT cart_id FROM ordering.quotes WHERE id=$1) FOR UPDATE', [quoteId])
+    const controller = new AbortController()
+    const disconnected = assert.rejects(call('ordering', '/v1/orders',
+      { token, key, body: { quoteId }, signal: controller.signal }), { code: 'ABORT_ERR' })
+    const deadline = performance.now() + 400
+    while (!(await lock.query('SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))')).rowCount) {
+      assert.ok(performance.now() < deadline, 'expected in-flight checkout')
+      await delay(2)
+    }
+    controller.abort()
+    await disconnected
+    await lock.query('COMMIT')
+  } finally {
+    await lock.query('ROLLBACK')
+    lock.release()
+  }
+  const deadline = performance.now() + 1500
+  let order
+  while (!order) {
+    const { rows } = await db.query('SELECT id FROM ordering.orders WHERE quote_id=$1', [quoteId])
+    order = rows[0]
+    assert.ok(performance.now() < deadline, 'missing durable order')
+    await delay(5)
+  }
+  await db.query(`UPDATE ordering.quotes SET issued_at=now()-interval '120 seconds', expires_at=now() WHERE id=$1`, [quoteId])
+  const replay = await buy(token, quoteId, key)
+  assert.equal(replay.status, 202)
+  assert.equal(replay.body.orderId, order.id)
+  assert.equal(replay.location, '/v1/orders/' + order.id)
+})
+
+test('a full queue including parked work rejects fresh keys without stranding the claim', async () => {
+  const pending = await basket()
+  const marker = randomUUID()
+  await db.query(`
+    WITH template AS (SELECT envelope::jsonb AS body FROM ordering.outbox LIMIT 1),
+    batch AS (SELECT gen_random_uuid() AS id FROM generate_series(1, 1000))
+    INSERT INTO ordering.outbox (message_id, op_id, route, envelope, parked_at)
+    SELECT id, $1, 'ReserveStock.v1', (body || jsonb_build_object('messageId', id, 'opId', $1::uuid))::text,
+      clock_timestamp() FROM batch, template`, [marker])
+  const submit = () => buy(pending.token, pending.quoteId, pending.key)
+  assert.equal((await submit()).status, 503)
+  await db.query('UPDATE ordering.outbox SET retired_at=clock_timestamp() WHERE op_id=$1', [marker])
+  assert.equal((await submit()).status, 202)
+})
+
+test('two carts competing for the final backlog slot cannot overshoot the limit', async () => {
+  const a = await basket()
+  const b = await basket()
+  const marker = randomUUID()
+  await db.query(`
+    WITH template AS (SELECT envelope::jsonb AS body FROM ordering.outbox LIMIT 1),
+    batch AS (SELECT gen_random_uuid() AS id FROM generate_series(1, 999 - (
+      SELECT count(*)::integer FROM ordering.outbox WHERE sent_at IS NULL AND retired_at IS NULL)))
+    INSERT INTO ordering.outbox (message_id, op_id, route, envelope)
+    SELECT id, $1, 'ReserveStock.v1', (body || jsonb_build_object('messageId', id, 'opId', $1::uuid))::text
+    FROM batch, template`, [marker])
+  const lock = await db.connect()
+  try {
+    await lock.query('BEGIN')
+    await lock.query(`SELECT id FROM ordering.carts WHERE id IN (
+      SELECT cart_id FROM ordering.quotes WHERE id IN ($1,$2)) FOR UPDATE`, [a.quoteId, b.quoteId])
+    const race = Promise.all([a, b].map(({ token, quoteId, key }) => buy(token, quoteId, key)))
+    const deadline = performance.now() + 400
+    while ((await lock.query('SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))')).rowCount < 2) {
+      assert.ok(performance.now() < deadline, 'both requests must be waiting for their carts')
+      await delay(2)
+    }
+    await lock.query('COMMIT')
+    const replies = await race
+    assert.deepEqual(replies.map(r => r.status).sort(), [202, 503])
+    const retry = replies[0].status === 503 ? a : b
+    await db.query('UPDATE ordering.outbox SET retired_at=clock_timestamp() WHERE op_id=$1', [marker])
+    assert.equal((await buy(retry.token, retry.quoteId, retry.key)).status, 202)
+  } finally {
+    await lock.query('ROLLBACK')
+    lock.release()
+    await db.query('UPDATE ordering.outbox SET retired_at=clock_timestamp() WHERE op_id=$1', [marker])
+  }
+})
