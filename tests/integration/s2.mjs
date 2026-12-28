@@ -63,6 +63,13 @@ async function identity() {
   assert.deepEqual(Object.values(ports).flatMap(s => s.ports ?? []).map(p => [p.host_ip, p.published]),
     [['127.0.0.1', '9443']])
   await call('GET', '/live', 404)
+  await call('GET', '/v1/unknown', 400, undefined, undefined, { host: 'untrusted.invalid' })
+  await call('DELETE', '/v1/products', 400, undefined, undefined, { cookie: 'session=unused' })
+  await call('POST', '/v1/unknown', 415, {}, undefined, { 'content-encoding': 'gzip' })
+  await call('POST', '/v1/unknown', 400, {}, undefined, { 'content-type': ['application/json', 'text/plain'] })
+  await call('POST', '/v1/unknown', 404, 'x'.repeat(32769))
+  await call('PUT', '/v1/admin/products/A', 401, 'x'.repeat(32769))
+  await call('PUT', '/v1/admin/products/A', 401, 'x'.repeat(32769), undefined, { authorization: 'Basic invalid' })
   await call('GET', '/v1/sessions/%ZZ', 400)
   await call('GET', '/v1/products/' + 'A'.repeat(130), 400)
   await call('GET', '/v1/categories?limit=1&limit=2', 400)
@@ -108,6 +115,15 @@ try {
     assert.equal(res.status, 400)
     assert.ok(i < 10, 'Expected source IP limit')
   }
+  for (let i = 0; i <= 300; i++) {
+    const res = await call('POST', '/v1/unknown', null, {})
+    if (res.status === 429) break
+    assert.equal(res.status, 404)
+    assert.ok(i < 300, 'Unknown routes must count towards the source limit')
+  }
+  await call('DELETE', '/v1/products', 429)
+  await call('GET', '/v1/sessions/%ZZ', 429)
+  await call('GET', '/v1/products', 429)
   const logs = compose('logs', '--no-color')
   for (const value of sensitive) assert.ok(!logs.includes(value), 'Sensitive value in logs')
   console.log('PASS source limit despite forwarded addresses and no credential material in logs')

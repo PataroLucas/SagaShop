@@ -5,7 +5,7 @@ import { request } from 'node:https'
 const file = name => readFileSync('/run/shop/' + name)
 const { token, scenario } = JSON.parse(readFileSync(0, 'utf8'))
 const introspect = '/internal/v1/introspect'
-function call(peer, path, status, body) {
+function call(peer, path, status, body, headersOnly = false) {
   const data = body && JSON.stringify(body)
   const options = {
     host: path === introspect || path === '/v1/users' ? 'identity' : 'catalog',
@@ -25,14 +25,16 @@ function call(peer, path, status, body) {
       } catch (error) { reject(error) }
     })
     req.on('error', reject)
-    req.end(data)
+    // Withhold the entire advertised body. Admission failures must not wait for it.
+    if (headersOnly) req.flushHeaders()
+    else req.end(data)
   })
 }
 
 if (scenario === 'identity') {
   await assert.rejects(call(null, introspect, 200), e => /certificate required|ECONNRESET/i.test(e.message + e.code))
   await call('payment', introspect, 403)
-  await call('ordering', '/v1/users', 403, {})
+  await call('ordering', '/v1/users', 403, {}, true)
   const samples = await Promise.all(Array.from({ length: 50 }, async () => {
     const start = performance.now()
     const session = await call('ordering', introspect, 200)
@@ -44,7 +46,9 @@ if (scenario === 'identity') {
 } else if (scenario === 'catalog') {
   const prices = '/internal/v1/prices'
   const item = '/internal/v1/products/'
-  await call('inventory', prices, 403, { skus: ['A'] })
+  await call('payment', '/v1/unknown', 403, {}, true)
+  await call('ordering', '/v1/unknown', 404, {}, true)
+  await call('inventory', prices, 403, { skus: ['A'] }, true)
   await call('ordering', item + 'A', 403)
   await call('ordering', prices, 400, { skus: ['A', 'A'] })
   for (const bad of ['Z', 'ABSENT']) await call('ordering', prices, 422, { skus: ['A', bad] })

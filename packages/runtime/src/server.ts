@@ -1,17 +1,22 @@
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { TLSSocket } from 'node:tls'
-import fastify, { type FastifyReply } from 'fastify'
+import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { decodeRequest, httpContracts, problem, validResponse, type HttpOperation, type HttpResponse } from '@shop/contracts'
 import { credentials, maxBytes, type Context } from './transport.js'
 import { Capacity } from './permits.js'
+
+declare module 'fastify' {
+  interface FastifyContextConfig { operation?: HttpOperation }
+  interface FastifyRequest { caller: string | null }
+}
 
 type Handler = (request: Context) => Promise<HttpResponse>
 export type Routes = Partial<Record<HttpOperation, Handler>>
 interface Service {
   name: 'proxy' | 'identity' | 'catalog'
   routes: Routes
-  limit?: (ip: string, operation: HttpOperation) => number
+  limit?: (ip: string, operation: HttpOperation | undefined) => number
   ready?: () => Promise<boolean>
   close: () => Promise<void> | void
 }
@@ -25,7 +30,49 @@ function peer(socket: TLSSocket, allowed: readonly string[]) {
   return cert && allowed.find(host => cert.checkHost(host, { wildcards: false, subject: 'never' }) === host)
 }
 
+function callers(operation: HttpOperation): readonly string[] {
+  const { access } = httpContracts[operation]
+  return typeof access === 'string' ? ['proxy'] : access
+}
+
+function admission(service: Service) {
+  const edge = service.name === 'proxy'
+  const operations = Object.keys(service.routes) as HttpOperation[]
+  const peers = [...new Set(operations.flatMap(callers))]
+  return (req: FastifyRequest, operation?: HttpOperation): HttpResponse | undefined => {
+    const retryAfter = service.limit?.(req.ip, operation)
+    if (retryAfter) return problem('rate_limited', req.id, { retryAfter })
+    const allowed = operation ? callers(operation) : peers
+    const caller = edge ? 'proxy' : req.raw.socket instanceof TLSSocket && peer(req.raw.socket, allowed)
+    if (!caller) return problem('forbidden', req.id)
+    req.caller = caller
+
+    const headers = req.raw.headersDistinct
+    if ((edge && !/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(req.headers.host ?? '')) ||
+        headers.host?.length !== 1 || headers.cookie ||
+        (headers.authorization?.length ?? 0) > 1 || (headers['content-type']?.length ?? 0) > 1 ||
+        !req.url.startsWith('/') || req.url.includes('#') || req.url.length > 4096) {
+      return problem('invalid_request', req.id)
+    }
+    if (headers['content-encoding']) return problem('unsupported_media', req.id)
+    if (!operation) return undefined
+    const { access, body } = httpContracts[operation]
+    if (!body && (headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0)) {
+      return problem('invalid_request', req.id)
+    }
+    const needsUser = typeof access === 'string' ? access !== 'public' : operation === 'POST /internal/v1/introspect'
+    if (needsUser && !/^Bearer [a-z0-9._~+/-]+=*$/i.test(req.headers.authorization ?? '')) {
+      return problem('unauthorized', req.id)
+    }
+    if (body && !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')) {
+      return problem('unsupported_media', req.id)
+    }
+    return undefined
+  }
+}
+
 async function start(service: Service) {
+  const admit = admission(service)
   const edge = service.name === 'proxy'
   const log = (fields: object) => process.stdout.write(JSON.stringify({
     time: new Date().toISOString(), service: service.name, ...fields,
@@ -37,11 +84,19 @@ async function start(service: Service) {
       return !edge && typeof trace === 'string' && /^[a-f0-9]{32}$/.test(trace) ? trace : randomBytes(16).toString('hex')
     },
     frameworkErrors(_error, req, reply) {
-      send(reply, problem('invalid_request', req.id))
+      // Malformed URLs and overlong parameters bypass Fastify's request hooks.
+      send(reply, admit(req) ?? problem('invalid_request', req.id))
     },
     requestIdHeader: false, exposeHeadRoutes: false, bodyLimit: maxBytes, requestTimeout: 2000,
     connectionTimeout: 2500, keepAliveTimeout: 5000, forceCloseConnections: 'idle',
     routerOptions: { maxParamLength: 128 },
+  })
+  app.decorateRequest('caller', null)
+  app.addHook('onRequest', async (req, reply) => {
+    const operation = req.routeOptions.config?.operation
+    const rejected = admit(req, operation)
+    if (rejected) return send(reply, rejected)
+    if (!operation) return send(reply, problem('not_found', req.id))
   })
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
@@ -54,7 +109,6 @@ async function start(service: Service) {
     }
     return send(reply, problem('unexpected', req.id))
   })
-  app.setNotFoundHandler((req, reply) => send(reply, problem('not_found', req.id)))
   app.addHook('onResponse', async (req, reply) => {
     log({ operation: req.routeOptions.url ?? 'unknown', traceId: req.id, status: reply.statusCode,
       elapsedMs: Math.round(reply.elapsedTime) })
@@ -66,39 +120,17 @@ async function start(service: Service) {
     if (!path) throw Error('Missing path')
     app.route({
       method: method as 'GET' | 'POST' | 'PUT' | 'DELETE', url: path.replace(/\{(\w+)\}/g, ':$1'),
-      async onRequest(req, reply) {
-        const retryAfter = service.limit?.(req.ip, operation)
-        if (retryAfter) return send(reply, problem('rate_limited', req.id, { retryAfter }))
-        const headers = req.raw.headersDistinct
-        if ((edge && !/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(req.headers.host ?? '')) ||
-            headers.host?.length !== 1 || headers.cookie ||
-            (headers.authorization?.length ?? 0) > 1 || (headers['content-type']?.length ?? 0) > 1 ||
-            !req.url.startsWith('/') || req.url.includes('#') || req.url.length > 4096 ||
-            (!spec.body && (headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0))) {
-          return send(reply, problem('invalid_request', req.id))
-        }
-        if (headers['content-encoding'] || (spec.body &&
-          !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? ''))) {
-          return send(reply, problem('unsupported_media', req.id))
-        }
-      },
+      config: { operation },
       async handler(req, reply) {
-        const { access } = spec
-        const allowed = typeof access === 'string' ? ['proxy'] : access
-        const caller = edge ? 'proxy' : req.raw.socket instanceof TLSSocket && peer(req.raw.socket, allowed)
-        if (!caller) return send(reply, problem('forbidden', req.id))
+        if (!req.caller) return send(reply, problem('forbidden', req.id))
         const authorization = req.headers.authorization ?? ''
-        const needsUser = typeof access === 'string' ? access !== 'public' : operation === 'POST /internal/v1/introspect'
-        if (needsUser && !/^Bearer [a-z0-9._~+/-]+=*$/i.test(authorization)) {
-          return send(reply, problem('unauthorized', req.id))
-        }
         const headers: Record<string, string> = {}
         if (req.headers.authorization !== undefined) headers.authorization = authorization
         if (req.headers['content-type']) headers['content-type'] = req.headers['content-type']
         const checked = decodeRequest(operation, {
           params: req.params as Record<string, string>, query: req.query as Record<string, string>, headers,
           ...(spec.body && Buffer.isBuffer(req.body) && { body: req.body }),
-        }, caller)
+        }, req.caller)
         if (!checked) return send(reply, problem('invalid_request', req.id))
         const result = await handle({ ...checked, authorization, traceId: req.id })
         return send(reply, validResponse(checked, result) ? result : problem('unexpected', req.id))

@@ -2,7 +2,7 @@ import type { HttpOperation } from '@shop/contracts'
 
 export function sourceLimit(maxSources: number) {
   const sources = new Map<string, { end: number, total: number, login: number, signup: number, read: number }>()
-  return (address: string, op: HttpOperation, now = performance.now()) => {
+  return (address: string, op: HttpOperation | undefined, now = performance.now()) => {
     // Windows have a fixed lifetime, so insertion order is expiration order.
     for (const [key, value] of sources) {
       if (value.end > now) break
@@ -17,7 +17,7 @@ export function sourceLimit(maxSources: number) {
     const blocked = ++window.total > 300 ||
       (op === 'POST /v1/sessions' && ++window.login > 30) ||
       (op === 'POST /v1/users' && ++window.signup > 10) ||
-      (op.startsWith('GET ') && ++window.read > 120)
+      (op?.startsWith('GET ') && ++window.read > 120)
     return blocked ? Math.ceil((window.end - now) / 1000) : 0
   }
 }

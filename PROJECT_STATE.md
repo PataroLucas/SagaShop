@@ -1,6 +1,6 @@
 # Project state
 
-2026-12-28, America/Sao_Paulo. **Phase 4 · S3 locally implemented · B3, B4 and B5 awaiting review.** Earlier review findings remain open. No checkout, reservations, deployment or remote work authorized.
+2026-12-28, America/Sao_Paulo. **Phase 4 · S3 locally implemented · B3, B4 and B5 awaiting review.** The owner authorized local corrections and separate commits for S2-F1 through S2-F4. No checkout, reservations, deployment or remote work authorized.
 
 | Control | Value |
 | --- | --- |
@@ -14,7 +14,7 @@
 | current_sprint | S3 |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
-| S2 | IMPLEMENTED_PENDING_REVIEW · [S2-INT requested changes S2-F1–S2-F4](docs/reviews/s2.md#s2-technical-review) |
+| S2 | IMPLEMENTED_PENDING_REVIEW · [S2-F1 verified locally](docs/reviews/s2.md#local-corrections) · S2-F2–S2-F4 pending |
 | implementation_review | [S1-INT corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) · [S2-INT completed on Gemini Carbon (High)](docs/reviews/s2.md#s2-technical-review) · S1-REV and S2-REV (route O/N) UNVERIFIED |
 | F1 | IMPLEMENTED_PENDING_REVIEW · [workspace checks](docs/handoffs/S1.md#progress) · [I3 internally verified](docs/reviews/s1.md#i3-correction) |
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
@@ -36,4 +36,4 @@
 
 ## Next action
 
-Review B3–B5 independently before merge. Verify real proxy, Identity and Catalog integration when the scope allows it. S2-F1–S2-F4 remain pending separate authorization. S4 requires a new owner decision.
+Review B3–B5 independently before merge. Verify real proxy, Identity and Catalog integration when the scope allows it. Finish the authorized S2 corrections and obtain independent review before merge. S4 requires a new owner decision.
