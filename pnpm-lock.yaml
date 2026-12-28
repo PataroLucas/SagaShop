@@ -61,6 +61,22 @@ importers:
         specifier: 8.20.0
         version: 8.20.0
 
+  packages/runtime:
+    dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      fastify:
+        specifier: 5.12.10
+        version: 5.12.10
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+
   packages/service-io:
     dependencies:
       '@shop/contracts':

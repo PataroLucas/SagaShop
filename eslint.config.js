@@ -18,7 +18,7 @@ const scope = {
       }
       const isLocal = spec.startsWith('.') || spec.startsWith('/')
       const target = relative(root, resolve(context.filename, '..', spec)).split(sep).join('/')
-      if (isLocal ? !target.startsWith(unit + '/') : spec.startsWith('@shop/') && !['@shop/contracts', '@shop/service-io'].includes(spec)) {
+      if (isLocal ? !target.startsWith(unit + '/') : spec.startsWith('@shop/') && !['@shop/contracts', '@shop/runtime', '@shop/service-io'].includes(spec)) {
         context.report({ node, messageId: 'private' })
       }
     }
