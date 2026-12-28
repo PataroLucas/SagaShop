@@ -12,7 +12,7 @@
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
 | implementation_authorized | true · Gate 2 for S1 and subsequent owner approval for S2 on 2026-12-27 and S3 and S4 on 2026-12-28 |
 | current_sprint | S4 |
-| S4 | [C1 verified locally](docs/reviews/s4.md) · C2 pending |
+| S4 | [C1 and C2 verified locally](docs/reviews/s4.md) · broker integration pending |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
 | S2 | IMPLEMENTED_PENDING_REVIEW · [All four S2-INT fixes verified locally](docs/reviews/s2.md#local-corrections) · independent assessment pending |
@@ -38,4 +38,4 @@
 
 ## Next action
 
-Obtain independent implementation reviews for S1, the corrected S2 candidate and B3–B5 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. Complete C2 and verify internal message delivery. S5 requires owner approval.
+Obtain independent implementation reviews for S1, the corrected S2 candidate and B3–B5 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. Verify internal message delivery. S5 requires owner approval.

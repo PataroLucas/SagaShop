@@ -67,7 +67,9 @@ apply_migration() {
 for app in inventory ordering; do apply_migration "$app" 002; done
 if [[ "$suite" == s4 ]]; then
   apply_migration ordering 003
+  apply_migration inventory 003
   cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
+  cp "$LAB_DIR/inventory/db" "$LAB_DIR/checks/inventory.runtime"
 fi
 lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks

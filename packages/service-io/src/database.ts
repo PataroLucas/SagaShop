@@ -3,7 +3,7 @@ import { Failure } from './failure.js'
 
 export type Connection = Pick<PoolClient, 'query'>
 type Work<T> = (client: Connection) => Promise<T>
-type Slot = 'http' | 'lookup' | 'probe'
+type Slot = 'http' | 'lookup' | 'probe' | 'handler' | 'relay' | 'timer'
 
 // Admission precedes pool checkout. Replays and readiness keep separate capacity.
 class Slots {
@@ -51,14 +51,17 @@ function transient(error: unknown) {
 export class Database {
   private readonly pool: Pool
   private readonly onError: () => void
-  private readonly slots = { http: new Slots(2), lookup: new Slots(1), probe: new Slots(1) }
+  private readonly slots = {
+    http: new Slots(2), lookup: new Slots(1), probe: new Slots(1),
+    handler: new Slots(2), relay: new Slots(1), timer: new Slots(1),
+  }
 
   constructor(name: 'ordering' | 'inventory', ca: Buffer, password: string, onError: () => void) {
     this.onError = onError
     this.pool = new Pool({
       host: 'db', user: name, database: name, password, application_name: name,
       ssl: { ca, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
-      max: 4, connectionTimeoutMillis: 200, lock_timeout: 500,
+      max: 8, connectionTimeoutMillis: 200, lock_timeout: 500,
       statement_timeout: 1000, query_timeout: 1200, idle_in_transaction_session_timeout: 1500,
     })
     this.pool.on('error', onError)
@@ -111,8 +114,8 @@ export class Database {
     })
   }
 
-  transaction<T>(work: Work<T>) {
-    return this.run('http', async client => {
+  transaction<T>(work: Work<T>, slot: Slot = 'http') {
+    return this.run(slot, async client => {
       await client.query('BEGIN')
       let result: T
       try {
