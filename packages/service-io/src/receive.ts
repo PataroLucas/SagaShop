@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { decode, type Envelope } from '@shop/contracts'
 import type { Connection, Database } from './database.js'
+import { retryDelivery } from './retry.js'
 import { Failure } from './failure.js'
 import { schemas, type Owner } from './outbox.js'
 import type { Consumer } from './workers.js'
@@ -72,7 +73,7 @@ export function receive(owner: Owner, handle: Handler, options: Options = {}): C
     }
     const message = { ...decoded, orderId: decoded.orderId.toLowerCase(), opId: decoded.opId.toLowerCase() }
     try {
-      return await db.transaction(async client => {
+      return await retryDelivery(() => db.transaction(async client => {
         const status = await claim(client, message.messageId, digest)
         if (status === 'duplicate') return status
         if (status === 'conflict') return quarantine(client, message, digest, 'message_reuse')
@@ -90,7 +91,7 @@ export function receive(owner: Owner, handle: Handler, options: Options = {}): C
         }
         await clear(client, message.messageId)
         return 'processed'
-      }, 'handler')
+      }, 'handler'))
     } catch (error) {
       return failed(db, message, digest, error)
     }

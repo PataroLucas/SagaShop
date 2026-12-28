@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from 'pg'
+import { RolledBack } from './retry.js'
 import { Failure } from './failure.js'
 
 export type Connection = Pick<PoolClient, 'query'>
@@ -128,6 +129,10 @@ export class Database {
         result = await work(client)
       } catch (error) {
         await client.query('ROLLBACK')
+        if (slot === 'handler' && error instanceof Error && 'code' in error &&
+            (error.code === '40001' || error.code === '40P01' || error.code === '55P03')) {
+          throw new RolledBack(error)
+        }
         throw error
       }
       // Once COMMIT is sent, a lost reply is ambiguous. Discard the connection

@@ -4,6 +4,7 @@ import { connect, type Channel, type ChannelModel, type ConfirmChannel, type Mes
 import type { Delivery } from '@shop/contracts'
 import type { Database } from './database.js'
 import type { Owner } from './outbox.js'
+import { Reconnect } from './retry.js'
 import { relayOne, type Publish } from './relay.js'
 
 export type Consumer = (db: Database, delivery: Delivery) => Promise<string>
@@ -59,7 +60,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
   let publishing = false
   let consuming = !jobs.consume
 
-  async function intake(channel: Channel, consume: Consumer, fail: () => void, paused: () => boolean) {
+  async function intake(channel: Channel, consume: Consumer, fail: () => void, paused: () => boolean, retry: Reconnect) {
     await channel.prefetch(8)
     const { consumerTag } = await channel.consume(owner + '.in', message => {
       if (!message) return fail()
@@ -69,6 +70,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
         .then(outcome => {
           if (outcome === 'quarantined') log('consumer', outcome)
           channel.ack(message)
+          retry.reset()
         })
         .catch(fail)
         .finally(() => pending.delete(task))
@@ -79,7 +81,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
 
   // Publish and consume use separate connections. A blocked publisher cannot starve intake or expiry.
   async function run(consume?: Consumer) {
-    let backoff = 250
+    const retry = new Reconnect()
     while (!signal.aborted) {
       let model: ChannelModel | undefined
       let failed = false
@@ -100,7 +102,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
         if (signal.aborted) break
         if (failed) throw Error('Messaging unavailable')
         if (consume) {
-          const tag = await intake(channel, consume, fail, () => failed)
+          const tag = await intake(channel, consume, fail, () => failed, retry)
           consuming = true
           await closed.promise
           if (!failed) await channel.cancel(tag)
@@ -113,7 +115,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
             if (result === 'nack') throw Error('Publication rejected')
             if (result !== 'confirmed' && result !== 'idle') log('relay', result)
             if (result === 'idle') await pause(100)
-            backoff = 250
+            if (!failed) retry.reset()
           }
         }
       } catch {
@@ -126,8 +128,7 @@ export function workers(db: Database, owner: Owner, jobs: Jobs) {
       }
       if (signal.aborted) break
       log(consume ? 'consumer' : 'relay', 'retry')
-      await pause(Math.min(30000, backoff * (0.8 + Math.random() * 0.4)))
-      backoff = Math.min(30000, backoff * 2)
+      await pause(retry.next())
     }
   }
 

@@ -1,0 +1,5 @@
+services:
+  checks:
+    volumes:
+      - ../../tests/s6:/work/tests/s6:ro
+      - ${LAB_DIR}/events:/events
