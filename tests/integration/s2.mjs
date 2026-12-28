@@ -1,0 +1,126 @@
+import { catalog } from './catalog.mjs'
+import { races } from './identity-races.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { request } from 'node:https'
+import { connect } from 'node:tls'
+import { decodeRequest, readResponse, validProblem } from '../../packages/contracts/dist/index.js'
+
+const LAB = 'shop-s2-test-' + randomBytes(5).toString('hex')
+const env = { ...process.env, LAB }
+const compose = (...args) => execFileSync('sh', ['infrastructure/compose/s2.sh', ...args],
+  { env, encoding: 'utf8', timeout: 90_000 }).trim()
+const sql = (statement, db = 'identity') => compose('exec', '-T', '-u', 'postgres', 'db',
+  'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-d', db, '-c', statement)
+const secret = () => randomBytes(24).toString('hex')
+const sensitive = new Set()
+function credentials() {
+  const account = { email: secret() + '@example.invalid', password: secret() }
+  sensitive.add(account.email)
+  sensitive.add(account.password)
+  return account
+}
+const caFile = '.local/' + LAB + '/ca.crt'
+function call(method, path, status, body, token, extra = {}) {
+  const data = typeof body === 'object' ? JSON.stringify(body) : body
+  const headers = { ...(data && { 'content-type': 'application/json' }),
+    ...(token && { authorization: 'Bearer ' + token }), ...extra }
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', servername: 'localhost', ca: readFileSync(caFile), port: 9443, method, path, headers,
+      signal: AbortSignal.timeout(4000) }, async res => {
+      try {
+        const chunks = []
+        for await (const chunk of res) chunks.push(chunk)
+        const raw = Buffer.concat(chunks)
+        assert.ok(raw.length <= 32768)
+        const response = { status: res.statusCode, headers: res.headers,
+          body: raw.length ? JSON.parse(raw) : undefined }
+        if (status !== null) assert.equal(response.status, status, method + ' ' + path.split('?')[0])
+        assert.equal(res.headers['cache-control'], 'no-store')
+        if (response.status >= 400) assert.ok(validProblem(response))
+        if (response.body?.accessToken) sensitive.add(response.body.accessToken)
+        resolve(response)
+      } catch (error) { reject(error) }
+    })
+    req.on('error', reject)
+    req.end(data)
+  })
+}
+const signup = account => call('POST', '/v1/users', 202, account)
+const login = async account => (await call('POST', '/v1/sessions', 201, account)).body.accessToken
+const current = async (token, status = 200) => (await call('GET', '/v1/sessions/current', status, undefined, token)).body
+
+async function identity() {
+  const account = credentials()
+  await assert.rejects(new Promise((resolve, reject) => {
+    const socket = connect({ host: '127.0.0.1', port: 9443, servername: 'wrong.invalid', ca: readFileSync(caFile) })
+    socket.once('secureConnect', () => { socket.end(); resolve() })
+    socket.once('error', reject)
+  }), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })
+  const ports = JSON.parse(compose('config', '--format', 'json')).services
+  assert.deepEqual(Object.values(ports).flatMap(s => s.ports ?? []).map(p => [p.host_ip, p.published]),
+    [['127.0.0.1', '9443']])
+  await call('GET', '/live', 404)
+  await call('GET', '/v1/sessions/%ZZ', 400)
+  await call('GET', '/v1/products/' + 'A'.repeat(130), 400)
+  await call('GET', '/v1/categories?limit=1&limit=2', 400)
+  const injected = 'f'.repeat(32)
+  const rejected = await call('GET', '/v1/sessions/current', 401, undefined, undefined, { 'x-trace-id': injected })
+  assert.notEqual(rejected.body.traceId, injected)
+  await call('POST', '/internal/v1/introspect', 404)
+  await call('GET', '/v1/sessions/current', 401, undefined, undefined, { 'x-user': secret() })
+  await call('GET', '/v1/sessions/current', 400, undefined, undefined, { host: 'untrusted.invalid' })
+  await call('POST', '/v1/users', 400, { ...account, permissions: ['catalog.write'] })
+  await call('POST', '/v1/users', 415, account, undefined, { 'content-type': 'text/plain' })
+  await call('POST', '/v1/users', 413, 'x'.repeat(32769))
+  await call('POST', '/v1/sessions', 401, account)
+  assert.deepEqual((await signup(account)).body, {})
+  assert.deepEqual((await signup({ ...account, email: account.email.toUpperCase() })).body, {})
+  assert.equal(sql('SELECT count(*) FROM auth.users'), '1')
+  await call('POST', '/v1/sessions', 401, { ...account, password: secret() })
+  const token = await login(account)
+  const principal = await current(token)
+  assert.deepEqual(principal.permissions, [])
+  const checked = decodeRequest('GET /v1/sessions/current', { headers: { authorization: 'Bearer ' + token } })
+  assert.ok(readResponse(checked, await call('GET', '/v1/sessions/current', 200, undefined, token)))
+  const expected = createHash('sha256').update(token).digest('hex')
+  assert.ok(sql("SELECT encode(token_digest, 'hex') FROM auth.sessions") === expected)
+  await current(token + '=', 401)
+  await call('GET', '/v1/sessions/current?token=x', 400, undefined, token)
+  await call('GET', '/v1/sessions/current', 400, undefined, token, { cookie: 'session=unused' })
+  await call('DELETE', '/v1/sessions/current', 204, undefined, token)
+  await current(token, 401)
+  console.log('PASS HTTPS, host and trace checks, registration, login, current session and logout')
+}
+
+console.log('Isolated lab', LAB)
+execFileSync(process.execPath, ['infrastructure/compose/prepare.mjs'], { env })
+try {
+  compose('up', '-d', '--wait', '--wait-timeout', '60')
+  await identity()
+  await races({ env, sql, credentials, signup, login, call, current, callers, grant })
+  await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
+  for (let i = 0; i <= 10; i++) {
+    const res = await call('POST', '/v1/users', null, {}, undefined, { 'x-forwarded-for': '192.0.2.' + i })
+    if (res.status === 429) break
+    assert.equal(res.status, 400)
+    assert.ok(i < 10, 'Expected source IP limit')
+  }
+  const logs = compose('logs', '--no-color')
+  for (const value of sensitive) assert.ok(!logs.includes(value), 'Sensitive value in logs')
+  console.log('PASS source limit despite forwarded addresses and no credential material in logs')
+} finally {
+  // Tear down this run's containers and networks. Keep the named database volume.
+  compose('down')
+}
+
+function callers(scenario, token) {
+  const result = execFileSync('sh', ['infrastructure/compose/s2.sh', 'run', '-T', '--rm', '--no-deps', 'callers'],
+    { env, encoding: 'utf8', timeout: 20_000, input: JSON.stringify({ scenario, token }) })
+  console.log(result.trim())
+}
+function grant(id, permission, action) {
+  compose('exec', '-T', '-u', 'postgres', 'db', 'sh', '/etc/shop/grant.sh', id, permission, action)
+}

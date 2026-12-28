@@ -1,0 +1,84 @@
+name: ${LAB:-shop-s2}
+x-http: &http
+  image: docker.io/library/node@sha256:4efb752c7d33702f7c9411ee09342c53b41dacc97fa06620593b20c33521bc7c
+  user: "${LAB_USER:-1000:1000}"
+  command: [node, dist/main.js]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: 384m
+  cpus: 1
+  stop_grace_period: 18s
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/ready').then(r=>process.exit(r.ok?0:1))"]
+    interval: 10s
+    start_interval: 1s
+    start_period: 10s
+    timeout: 3s
+    retries: 3
+
+services:
+  db:
+    extends: { file: compose.yaml, service: db }
+    volumes:
+      - ./.local/${LAB:-shop-s2}/db:/run/shop:ro
+      - ./infrastructure/compose/init-core.sh:/docker-entrypoint-initdb.d/20-core.sh:ro
+      - ./apps/identity/migrations:/migrations/identity:ro
+      - ./apps/catalog/migrations:/migrations/catalog:ro
+
+  proxy:
+    <<: *http
+    working_dir: /work/apps/proxy
+    networks: [ingress, private]
+    mem_limit: 128m
+    ports: ["127.0.0.1:${HTTPS_PORT:-8443}:8443"]
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./packages/runtime:/work/packages/runtime:ro
+      - ./apps/proxy/node_modules:/work/apps/proxy/node_modules:ro
+      - ./apps/proxy/dist:/work/apps/proxy/dist:ro
+      - ./.local/${LAB:-shop-s2}/proxy:/run/shop:ro
+
+  identity:
+    <<: *http
+    working_dir: /work/apps/identity
+    networks: [private, data]
+    depends_on: { db: { condition: service_healthy } }
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./packages/runtime:/work/packages/runtime:ro
+      - ./apps/identity/node_modules:/work/apps/identity/node_modules:ro
+      - ./apps/identity/dist:/work/apps/identity/dist:ro
+      - ./.local/${LAB:-shop-s2}/identity:/run/shop:ro
+
+  catalog:
+    <<: *http
+    working_dir: /work/apps/catalog
+    networks: [private, data]
+    depends_on: { db: { condition: service_healthy } }
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./packages/runtime:/work/packages/runtime:ro
+      - ./apps/catalog/node_modules:/work/apps/catalog/node_modules:ro
+      - ./apps/catalog/dist:/work/apps/catalog/dist:ro
+      - ./.local/${LAB:-shop-s2}/catalog:/run/shop:ro
+
+  callers:
+    <<: *http
+    profiles: [checks]
+    networks: [private]
+    healthcheck: { disable: true }
+    command: [node, /checks/callers.mjs]
+    volumes:
+      - ./tests/integration:/checks:ro
+      - ./.local/${LAB:-shop-s2}/checks:/run/shop:ro
+
+networks:
+  ingress: {}
+  private: { internal: true }
+  data: { internal: true }
+volumes:
+  pgdata: {}

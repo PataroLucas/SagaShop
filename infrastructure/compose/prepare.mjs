@@ -4,38 +4,52 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { routes } from '../../packages/contracts/dist/messages.js'
 
 const name = process.env.LAB ?? 'shop-s1'
-if (!/^shop-s1[a-z0-9-]*$/.test(name)) throw Error('Invalid lab name')
+const core = /^shop-s2(?:-test-[a-f0-9]{10})?$/.test(name)
+if (!core && !/^shop-s1[a-z0-9-]*$/.test(name)) throw Error('Invalid lab name')
 const root = '.local/' + name
 const secret = () => randomBytes(32).toString('hex')
 const save = (path, body, mode = 0o600) => writeFileSync(root + '/' + path, body, { mode, flag: 'wx' })
 mkdirSync('.local', { recursive: true, mode: 0o700 })
 // Refuse to replace a CA or credentials on a second run.
 mkdirSync(root, { mode: 0o700 })
-for (const dir of ['db', 'broker', 'ordering', 'checks']) mkdirSync(root + '/' + dir)
+const dirs = core ? ['db', 'proxy', 'identity', 'catalog', 'checks'] : ['db', 'broker', 'ordering', 'checks']
+for (const dir of dirs) mkdirSync(root + '/' + dir)
 
 function openssl(...args) {
   execFileSync('openssl', args, { cwd: root, stdio: 'ignore' })
 }
 openssl('req', '-x509', '-newkey', 'rsa:3072', '-nodes', '-days', '90', '-subj', '/CN=Shop Lab',
   '-addext', 'basicConstraints=critical,CA:TRUE', '-keyout', 'ca.key', '-out', 'ca.crt')
-for (const host of ['db', 'broker']) {
-  const stem = host + '/server'
+function issue(host, usage = 'serverAuth', stem = host + '/server') {
   openssl('req', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=' + host,
     '-keyout', stem + '.key', '-out', host + '.csr')
-  save(host + '.ext', 'subjectAltName=DNS:' + host + '\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n')
+  const names = host === 'proxy' ? 'DNS:proxy,DNS:localhost,IP:127.0.0.1' : 'DNS:' + host
+  save(host + '.ext', 'subjectAltName=' + names + '\nextendedKeyUsage=' + usage + '\nbasicConstraints=CA:FALSE\n')
   openssl('x509', '-req', '-in', host + '.csr', '-CA', 'ca.crt', '-CAkey', 'ca.key',
     '-CAcreateserial', '-days', '30', '-extfile', host + '.ext', '-out', stem + '.crt')
 }
-for (const dir of ['ordering', 'checks']) save(dir + '/ca.crt', readFileSync(root + '/ca.crt'))
+issue('db')
+if (core) {
+  issue('proxy', 'serverAuth,clientAuth')
+  issue('identity', 'serverAuth,clientAuth')
+  issue('catalog', 'serverAuth,clientAuth')
+  save('catalog/cursor', secret())
+  save('db/identity_operator', secret())
+  if (name.includes('-test-')) {
+    for (const client of ['ordering', 'inventory', 'payment']) issue(client, 'clientAuth', 'checks/' + client)
+  }
+} else issue('broker')
+for (const dir of core ? dirs : ['ordering', 'checks']) save(dir + '/ca.crt', readFileSync(root + '/ca.crt'))
 save('db/admin', secret())
 const roles = ['identity', 'catalog', 'ordering', 'inventory', 'payment']
 for (const service of roles) {
   const password = secret()
   save('db/' + service, password)
   save('db/' + service + '_migrator', secret())
-  save('checks/' + service + '.pg', password)
-  if (service === 'ordering') save('ordering/db', password)
+  if (!core) save('checks/' + service + '.pg', password)
+  if (core ? ['identity', 'catalog'].includes(service) : service === 'ordering') save(service + '/db', password)
 }
+if (core) process.exit(0)
 
 // Imported definitions are the only broker provisioning path. The broker never needs the CA key.
 const users = []
