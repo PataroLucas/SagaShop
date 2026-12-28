@@ -1,6 +1,6 @@
 # Roadmap and implementation estimates
 
-The architecture passed Gate 1 on 2026-12-27. The owner approved S1 only at Gate 2 on 2026-12-27. Sprint names describe reviewable increments. Estimates are rough focused engineering days for one developer familiar with TypeScript and Docker, including documentation and verification. They exclude approval waits, learning time and external outages.
+The architecture passed Gate 1 on 2026-12-27. The owner approved S1 at Gate 2 and subsequently authorized S2 on 2026-12-27. The owner approved local S3 implementation on 2026-12-28. S4 requires a separate decision. Sprint names describe reviewable increments. Estimates are rough focused engineering days for one developer familiar with TypeScript and Docker, including documentation and verification. They exclude approval waits, learning time and external outages.
 
 | Phase | Sprint | Increment, dependency and exit | Effort | Learning exercise at closeout |
 | --- | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ The architecture passed Gate 1 on 2026-12-27. The owner approved S1 only at Gate
 | 2 Independent validation | — | After architecture approval validate corrections and remaining review scope. Stop at Gate 2. | Review | Demonstrate the strongest remaining counterexample on paper. |
 | 3 Foundation | S1 | After implementation and sprint approval, deliver reproducible tooling, isolated data and transport and a working health path. | 4–7 | Remove one broker binding and distinguish a return from an ACK. |
 | 4 Core | S2 | Identity sessions, roles and public catalog on S1. | 5–8 | Revoke a staff role mid-request and explain the authorization boundary. |
-| 4 Core | S3 | Inventory adjustments, cart and server quote on S2. | 5–8 | Block a price response while editing the cart. |
+| 4 Core | S3 | Inventory adjustments, cart and server quote. [Isolated checks](docs/reviews/s3.md) passed, review pending. | 5–8 | Block a price response while editing the cart. |
 | 5 Distributed checkout | S4 | Durable ordering and all-or-none reservation with safe undo, internal fixtures only. | 6–10 | Make competing buyers request the same two SKUs in reverse order. |
 | 5 Distributed checkout | S5 | Simulated ledger, approval, decline, confirmation, compensation, cancellation, notices. Open checkout only when the complete path passes. | 7–12 | Lose a charge reply, deliver reversal first and explain the final ledger. |
 | 6 Resilience | S6 | Exercise crash windows, backoff, quarantine, recovery and restore on complete checkout. | 4–7 | Terminate a consumer between commit and ACK. |

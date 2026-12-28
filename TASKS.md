@@ -29,7 +29,7 @@ Coordinator writes all Markdown. Contributors own analysis in their replies only
 
 ## Implementation backlog
 
-P2-VAL is complete. Gate 2 approved F1–F4 only. See [S1 status and next steps](docs/handoffs/S1.md). Later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
+P2-VAL is complete. Gate 2 approved F1–F4. See [S1 status and next steps](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. S4 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
 
 | ID / sprint | Depends on | Criticality · owner / preferred route | Exclusive future scope | Acceptance and required evidence |
 | --- | --- | --- | --- | --- |
@@ -39,9 +39,10 @@ P2-VAL is complete. Gate 2 approved F1–F4 only. See [S1 status and next steps]
 | F4 / S1 | F2, F3 | Medium · A-xhigh | Ordering bootstrap, probes, baseline logging | Clean start, graceful close, degraded worker, no secret logs, T17–T19 |
 | B1 / S2 | F4 | Critical · Identity S + security A | identity service and own migrations | Register, login, revoke, separate grants, T01–T02 |
 | B2 / S2 | F4 | High · Catalog S | catalog and price contract | Stable filter pages, version conflicts, enforce B1 before staff access, T02–T03 |
-| B3 / S3 | B1, B2 | Critical · Inventory A-high | stock and adjustments | Deltas idempotent, owner check, held floor, T04 |
-| B4 / S3 | B1, B2 | High · Ordering S | cart module | Race edit, bounded lines and owner isolation, T02/T05 |
-| B5 / S3 | B3, B4 | High · Ordering S | quotes and private read adapters | Exact snapshots and expiry, advisory degradation, T03/T05/T06 |
+| B3 / S3 | B1, B2 | Critical · Inventory A-high | stock and adjustments | Deltas idempotent, owner check, held floor, T04 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
+| B4 / S3 | B1, B2 | High · Ordering S | cart module | Race edit, bounded lines and owner isolation, T02/T05 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
+| B5 / S3 | B3, B4 | High · Ordering S | quotes and private read adapters | Exact snapshots and expiry, advisory degradation, T03/T05/T06 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s3.md) |
+| S3-REV / S3 | B3–B5 | Critical · independent reviewer | Security, SQL concurrency and integration assessment | Independent verdict and real service compatibility **UNVERIFIED** |
 | C1 / S4 | B5 | Critical · distributed O | Ordering acceptance, request store, outbox | One order per revision, rollback and recovery, T06–T07/T15 |
 | C2 / S4 | B5 | Critical · Inventory A-high | reservation, movement and expiry | Last-unit, undo-first, duplicate undo and commit races, T09–T11/T13–T14/T16 |
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 |
