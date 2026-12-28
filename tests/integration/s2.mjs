@@ -22,13 +22,14 @@ function credentials() {
   sensitive.add(account.password)
   return account
 }
+let port
 const caFile = '.local/' + LAB + '/ca.crt'
 function call(method, path, status, body, token, extra = {}) {
   const data = typeof body === 'object' ? JSON.stringify(body) : body
   const headers = { ...(data && { 'content-type': 'application/json' }),
     ...(token && { authorization: 'Bearer ' + token }), ...extra }
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', servername: 'localhost', ca: readFileSync(caFile), port: 9443, method, path, headers,
+    const req = request({ host: '127.0.0.1', servername: 'localhost', ca: readFileSync(caFile), port, method, path, headers,
       signal: AbortSignal.timeout(4000) }, async res => {
       try {
         const chunks = []
@@ -52,16 +53,38 @@ const signup = account => call('POST', '/v1/users', 202, account)
 const login = async account => (await call('POST', '/v1/sessions', 201, account)).body.accessToken
 const current = async (token, status = 200) => (await call('GET', '/v1/sessions/current', status, undefined, token)).body
 
+async function saturation(token) {
+  // Warm the TLS connections before submitting simultaneous independent logins.
+  await Promise.all(Array.from({ length: 10 }, () => current(token)))
+  let overloaded = false
+  const results = await Promise.all(Array.from({ length: 10 }, async () => {
+    const res = await call('POST', '/v1/sessions', null, credentials())
+    if (res.status === 401) return res.status
+    assert.equal(res.status, 503)
+    assert.equal(res.body.code, 'retry_later')
+    assert.equal(res.headers['retry-after'], '1')
+    if (!overloaded) {
+      overloaded = true
+      // Probe as soon as the first refusal arrives, while admitted logins are in flight.
+      assert.deepEqual((await current(token)).permissions, [])
+    }
+    return res.status
+  }))
+  assert.ok(results.includes(401), 'Expected admitted password checks')
+  assert.ok(overloaded, 'Expected password backpressure')
+  console.log('PASS bounded password checks, retry response and concurrent session lookup')
+}
+
 async function identity() {
   const account = credentials()
   await assert.rejects(new Promise((resolve, reject) => {
-    const socket = connect({ host: '127.0.0.1', port: 9443, servername: 'wrong.invalid', ca: readFileSync(caFile) })
+    const socket = connect({ host: '127.0.0.1', port, servername: 'wrong.invalid', ca: readFileSync(caFile) })
     socket.once('secureConnect', () => { socket.end(); resolve() })
     socket.once('error', reject)
   }), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' })
   const ports = JSON.parse(compose('config', '--format', 'json')).services
   assert.deepEqual(Object.values(ports).flatMap(s => s.ports ?? []).map(p => [p.host_ip, p.published]),
-    [['127.0.0.1', '9443']])
+    [['127.0.0.1', env.S2_TEST_PORT || '0']])
   await call('GET', '/live', 404)
   await call('GET', '/v1/unknown', 400, undefined, undefined, { host: 'untrusted.invalid' })
   await call('DELETE', '/v1/products', 400, undefined, undefined, { cookie: 'session=unused' })
@@ -94,6 +117,7 @@ async function identity() {
   assert.ok(readResponse(checked, await call('GET', '/v1/sessions/current', 200, undefined, token)))
   const expected = createHash('sha256').update(token).digest('hex')
   assert.ok(sql("SELECT encode(token_digest, 'hex') FROM auth.sessions") === expected)
+  await saturation(token)
   await current(token + '=', 401)
   await call('GET', '/v1/sessions/current?token=x', 400, undefined, token)
   await call('GET', '/v1/sessions/current', 400, undefined, token, { cookie: 'session=unused' })
@@ -104,8 +128,22 @@ async function identity() {
 
 console.log('Isolated lab', LAB)
 execFileSync(process.execPath, ['infrastructure/compose/prepare.mjs'], { env })
+// Signals do not run JS finally blocks by default. Restrict cleanup to this
+// randomly named project and keep the named database volume for inspection.
+let stopped = false
+function stop() {
+  if (stopped) return
+  stopped = true
+  compose('down')
+}
+process.once('SIGINT', () => { stop(); process.exit(130) })
+process.once('SIGTERM', () => { stop(); process.exit(143) })
 try {
   compose('up', '-d', '--wait', '--wait-timeout', '60')
+  const published = compose('port', 'proxy', '8443')
+  assert.match(published, /^127\.0\.0\.1:[1-9]\d{0,4}$/)
+  port = Number(published.split(':')[1])
+  if (Number(env.S2_TEST_PORT)) assert.equal(port, Number(env.S2_TEST_PORT))
   await identity()
   await races({ env, sql, credentials, signup, login, call, current, callers, grant })
   const staffToken = await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
@@ -138,8 +176,7 @@ try {
   for (const value of sensitive) assert.ok(!logs.includes(value), 'Sensitive value in logs')
   console.log('PASS source limit despite forwarded addresses and no credential material in logs')
 } finally {
-  // Tear down this run's containers and networks. Keep the named database volume.
-  compose('down')
+  stop()
 }
 
 function callers(scenario, token) {
