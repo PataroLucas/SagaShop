@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { decode, routes, type Envelope } from '@shop/contracts'
 import type { Connection } from './database.js'
 
-export type Owner = 'ordering' | 'inventory'
+export const schemas = { ordering: 'ordering', inventory: 'inventory', payment: 'payment' } as const
+export type Owner = keyof typeof schemas
 type Intent = Pick<Envelope, 'orderId' | 'opId' | 'causationId' | 'type' | 'payload'>
 
 export async function enqueue(client: Connection, owner: Owner, intent: Intent, at: Date) {
@@ -16,7 +17,7 @@ export async function enqueue(client: Connection, owner: Owner, intent: Intent, 
   if (!decode({ body: Buffer.from(body), exchange: owner + '.out', routingKey: route, queue: routes[intent.type][1] })) {
     throw Error('Invalid outbox intent')
   }
-  const table = owner === 'ordering' ? 'ordering.outbox' : 'inventory.outbox'
+  const table = schemas[owner] + '.outbox'
   await client.query(`INSERT INTO ${table} (message_id, op_id, route, envelope)
     VALUES ($1, $2, $3, $4)`, [messageId, intent.opId, route, body])
 }

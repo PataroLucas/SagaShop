@@ -1,0 +1,7 @@
+services:
+  checks:
+    command: [node, --test, --test-concurrency=1, --test-timeout=20000, tests/s5/payment.mjs]
+    volumes:
+      - ../../apps/payment/dist:/work/apps/payment/dist:ro
+      - ../../apps/payment/node_modules:/work/apps/payment/node_modules:ro
+      - ../../tests/s5:/work/tests/s5:ro

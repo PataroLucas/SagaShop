@@ -10,6 +10,8 @@ import { Database } from './database.js'
 import { Failure } from './failure.js'
 import { peers, type ReadPeer } from './peer.js'
 
+export type { Consumer } from './workers.js'
+export { receive, Conflict } from './receive.js'
 export { enqueue } from './outbox.js'
 export { Failure, Database, type ReadPeer }
 export type { Connection } from './database.js'
@@ -44,7 +46,7 @@ function rejected(operation: HttpOperation, body?: Buffer) {
   return new Failure('invalid_request')
 }
 
-export async function start(service: 'ordering' | 'inventory', setup: Setup, migration = 2, jobs?: Jobs) {
+export async function start(service: 'ordering' | 'inventory' | 'payment', setup: Setup, migration = 2, jobs?: Jobs) {
   const log = (operation: string, outcome: string | number, traceId?: string) =>
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), service, operation, outcome, traceId }) + '\n')
   const file = (name: string) => readFileSync('/run/shop/' + name)

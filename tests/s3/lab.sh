@@ -9,6 +9,7 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
+  s5-payment) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
 project="shop-$suite-$(openssl rand -hex 8)"
@@ -21,12 +22,12 @@ finish() {
   exit "$status"
 }
 trap finish EXIT
-mkdir "$LAB_DIR"/{db,inventory,ordering,checks}
+mkdir "$LAB_DIR"/{db,inventory,ordering,payment,checks}
 (
   cd "$LAB_DIR"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
     -subj /CN=S3-test -keyout ca.key -out ca.crt 2>/dev/null
-  for name in db inventory ordering proxy identity; do
+  for name in db inventory ordering payment proxy identity; do
     sans="DNS:$name"
     if [[ "$name" == identity ]]; then sans="DNS:identity,DNS:catalog,DNS:inventory"; fi
     openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$name" \
@@ -75,13 +76,17 @@ if [[ "$suite" != s3 ]]; then
   cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
   cp "$LAB_DIR/inventory/db" "$LAB_DIR/checks/inventory.runtime"
 fi
+if [[ "$suite" == s5-payment ]]; then
+  apply_migration payment 002
+  cp "$LAB_DIR/payment/db" "$LAB_DIR/checks/payment.runtime"
+fi
 if [[ "$suite" == s4-broker ]]; then
   source tests/s4/broker.sh
   exit 0
 fi
 lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks
-if [[ "$suite" == s4 ]]; then exit 0; fi
+if [[ "$suite" != s3 ]]; then exit 0; fi
 
 # Substitute a malicious or slow stock peer without exposing test hooks in the services.
 lab stop inventory

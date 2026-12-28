@@ -1,10 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { decode, type Delivery, type Envelope, type MessageType } from '@shop/contracts'
-import { enqueue, Failure, type Connection, type Database } from '@shop/service-io'
+import { type Envelope, type MessageType } from '@shop/contracts'
+import { enqueue, Conflict, receive, type Connection, type Database } from '@shop/service-io'
 import { decision, lockStock, move, transition, type Guard } from './movements.js'
 
 const hash = (value: Uint8Array | string) => createHash('sha256').update(value).digest()
-class Conflict extends Error {}
 type Reply = { result_type: MessageType, result_payload: Record<string, unknown>, decided_at: Date }
 type Outcome = Reply & { op_id: string, fingerprint: Buffer }
 
@@ -104,72 +103,9 @@ async function processCommand(client: Connection, command: Envelope) {
     causationId: command.messageId }, reply.decided_at)
 }
 
-function clearFailures(client: Connection, messageId: string) {
-  return client.query("DELETE FROM inventory.delivery_failures WHERE consumer = 'inventory.in' AND message_id = $1",
-    [messageId])
-}
-
-function isolatedFailure(error: unknown) {
-  if (!(error instanceof Error) || error instanceof Failure) return false
-  // Count only data, constraint and explicit handler failures. Connection loss, SQL
-  // permissions, lock contention and uncertain commits must remain retryable.
-  if ('code' in error) return typeof error.code === 'string' && /^(22|23|P0001)/.test(error.code)
-  return ['Incomplete stock movement', 'Missing reservation', 'Missing reserve operation',
-    'Invalid outbox intent'].includes(error.message)
-}
-
-async function recordFailure(db: Database, command: Envelope | null, digest: Buffer, error: unknown) {
-  const fault = error instanceof Conflict ? error.message : null
-  if (!fault && (!command || !isolatedFailure(error))) throw error
-  const parked = await db.transaction(async client => {
-    const id = command?.messageId
-    if (id && !fault) {
-      const { rows: [failure] } = await client.query<{ count: number }>(`
-        INSERT INTO inventory.delivery_failures AS f (consumer, message_id, count, last_error_class, last_at)
-        VALUES ('inventory.in', $1, 1, 'handler', clock_timestamp())
-        ON CONFLICT (consumer, message_id) DO UPDATE SET count = f.count + 1, last_at = clock_timestamp()
-        RETURNING count`, [id])
-      if (!failure || failure.count < 5) return false
-    }
-    if (id) {
-      await client.query(`INSERT INTO inventory.inbox (consumer, message_id, fingerprint)
-        VALUES ('inventory.in', $1, $2) ON CONFLICT DO NOTHING`, [id, digest])
-      await clearFailures(client, id)
-    }
-    await client.query(`
-      INSERT INTO inventory.quarantine (source, message_id, digest, reason)
-      VALUES ('inventory.in', $1, $2, $3)`, [id ?? null, digest, fault ?? 'handler_failed'])
-    return true
-  }, 'handler')
-  if (!parked) throw error
-  return 'quarantined'
-}
-
-export async function handle(db: Database, delivery: Delivery) {
-  const fingerprint = hash(delivery.body)
-  const command = decode(delivery)
-  try {
-    if (!command || delivery.queue !== 'inventory.in') throw new Conflict('invalid_delivery')
-    const message = { ...command, orderId: command.orderId.toLowerCase(), opId: command.opId.toLowerCase() }
-    return await db.transaction(async client => {
-      const claim = await client.query(`
-        INSERT INTO inventory.inbox (consumer, message_id, fingerprint)
-        VALUES ('inventory.in', $1, $2) ON CONFLICT DO NOTHING`, [message.messageId, fingerprint])
-      if (!claim.rowCount) {
-        const same = await client.query(`
-          SELECT 1 FROM inventory.inbox WHERE consumer = 'inventory.in' AND message_id = $1 AND fingerprint = $2`,
-        [message.messageId, fingerprint])
-        if (!same.rowCount) throw new Conflict('message_reuse')
-        return 'duplicate'
-      }
-      await processCommand(client, message)
-      await clearFailures(client, message.messageId)
-      return 'processed'
-    }, 'handler')
-  } catch (error) {
-    return recordFailure(db, command, fingerprint, error)
-  }
-}
+export const handle = receive('inventory', processCommand, {
+  isolated: ['Incomplete stock movement', 'Missing reservation', 'Missing reserve operation'],
+})
 
 // One guarded decision per transaction. Skip busy reservations, never skip a line.
 export async function sweep(db: Database) {

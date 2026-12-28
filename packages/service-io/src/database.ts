@@ -56,7 +56,7 @@ export class Database {
     handler: new Slots(2), relay: new Slots(1), timer: new Slots(1),
   }
 
-  constructor(name: 'ordering' | 'inventory', ca: Buffer, password: string, onError: () => void) {
+  constructor(name: 'ordering' | 'inventory' | 'payment', ca: Buffer, password: string, onError: () => void) {
     this.onError = onError
     this.pool = new Pool({
       host: 'db', user: name, database: name, password, application_name: name,

@@ -73,6 +73,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  apps/payment:
+    dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@shop/service-io':
+        specifier: workspace:*
+        version: link:../../packages/service-io
+
   apps/proxy:
     dependencies:
       '@shop/contracts':

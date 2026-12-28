@@ -1,6 +1,6 @@
 # E-commerce Backend
 
-**S4 · Internal checkout fixtures.** Ordering accepts one quoted cart revision and Inventory reserves, commits, expires or returns stock. Run `pnpm test:s4` using the [S4 verification guide](docs/reviews/s4.md#reproduce-locally). The public proxy does not expose checkout. Payment simulation and orchestration remain future work.
+**S4 · Internal checkout fixtures.** Ordering accepts one quoted cart revision and Inventory reserves, commits, expires or returns stock. Run `pnpm test:s4` using the [S4 verification guide](docs/reviews/s4.md#reproduce-locally). The public proxy does not expose checkout. Run `pnpm test:s5:payment` for the [simulated payment ledger](docs/reviews/s5.md#c3).
 
 The [S2 HTTPS lab](docs/handoffs/S2.md), [S3 cart and stock lab](docs/reviews/s3.md) and [S1 foundation](docs/reviews/s1.md#technical-closeout) remain available separately. Independent critical review is pending.
 

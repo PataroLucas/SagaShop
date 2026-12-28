@@ -1,17 +1,18 @@
 # Project state
 
-2026-12-28, America/Sao_Paulo. **Phase 5 · S4 internal fixtures.** The owner authorized C1 and C2 with tests and separate local commits. No public checkout, payment, deployment or remote work authorized.
+2026-12-28, America/Sao_Paulo. **Phase 5 · S5 distributed checkout.** The owner authorized C3 and C4 with tests and separate local commits. Simulated payments only. No deployment or remote work authorized.
 
 | Control | Value |
 | --- | --- |
-| execution_mode | IMPLEMENTATION · through S4 only |
+| execution_mode | IMPLEMENTATION · through S5 only |
 | active_profile | OpenAI Codex · gpt-6.3-astra · xhigh |
 | active_phase | 5 · Distributed checkout |
 | architecture_approved | true · Gate 1 approved on 2026-12-27 |
 | preliminary_independent_review_completed | true |
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
-| implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3 and internal S4 approved on 2026-12-28 |
-| current_sprint | S4 |
+| implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4 and S5 approved on 2026-12-28 |
+| current_sprint | S5 |
+| S5 | [C3](docs/reviews/s5.md#c3) IMPLEMENTED_PENDING_REVIEW · C4 authorized |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
@@ -39,4 +40,4 @@
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S4 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. S5 requires separate owner approval for simulated payment and orchestration. Keep public checkout closed until the complete path passes.
+Obtain independent implementation reviews for S1 through S4 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. Implement C4 orchestration and verify both compensation results. Keep public checkout closed until the complete path passes.

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { decode } from '@shop/contracts'
 import type { Database } from './database.js'
-import type { Owner } from './outbox.js'
+import { schemas, type Owner } from './outbox.js'
 
 type Lease = { message_id: string, op_id: string, envelope: string, route: string, lease_token: string }
 type Result = 'confirmed' | 'returned' | 'nack'
@@ -9,7 +9,7 @@ export type Publish = (row: Lease) => Promise<Result>
 
 // One outstanding publication per channel. The claim commits before any network operation.
 export async function relayOne(db: Database, owner: Owner, publish: Publish) {
-  const schema = owner === 'inventory' ? 'inventory' : 'ordering'
+  const schema = schemas[owner]
   const { rows: [row] } = await db.run('relay', client => client.query<Lease>(`
     WITH candidate AS (
       SELECT message_id FROM ${schema}.outbox
@@ -23,7 +23,8 @@ export async function relayOne(db: Database, owner: Owner, publish: Publish) {
   if (!row) return 'idle'
   const body = Buffer.from(row.envelope)
   const message = decode({ body, exchange: owner + '.out', routingKey: row.route,
-    queue: owner === 'inventory' ? 'ordering.in' : 'inventory.in' })
+    queue: owner !== 'ordering' ? 'ordering.in' :
+      ['AuthorizePayment.v1', 'ReversePayment.v1'].includes(row.route) ? 'payment.in' : 'inventory.in' })
   const active = `message_id = $1 AND lease_token = $2 AND lease_until > clock_timestamp()
     AND sent_at IS NULL AND retired_at IS NULL AND parked_at IS NULL`
   const lease = [row.message_id, row.lease_token]
