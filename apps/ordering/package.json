@@ -6,9 +6,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "start:api": "node dist/api.js",
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@shop/contracts": "workspace:*",
+    "@shop/service-io": "workspace:*",
     "amqplib": "2.4.5",
     "fastify": "5.12.10",
     "pg": "8.23.1"

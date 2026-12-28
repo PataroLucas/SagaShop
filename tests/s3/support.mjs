@@ -79,7 +79,7 @@ export function call(host, path, { token, key, body, method = body ? 'POST' : 'G
 }
 before(async () => {
   await new Promise(resolve => upstream.listen(8443, '0.0.0.0', resolve))
-  for (const host of ['inventory']) {
+  for (const host of ['inventory', 'ordering']) {
     for (let i = 0; ; i++) {
       try {
         if ((await call(host, '/ready')).status === 200) break

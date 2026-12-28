@@ -35,6 +35,12 @@ importers:
 
   apps/ordering:
     dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@shop/service-io':
+        specifier: workspace:*
+        version: link:../../packages/service-io
       amqplib:
         specifier: 2.4.5
         version: 2.4.5

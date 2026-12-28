@@ -41,6 +41,17 @@ services:
       - ../../apps/inventory/node_modules:/work/apps/inventory/node_modules:ro
       - ../../apps/inventory/package.json:/work/apps/inventory/package.json:ro
       - ${LAB_DIR}/inventory:/run/shop:ro
+  ordering:
+    <<: *node
+    command: [node, apps/ordering/dist/api.js]
+    volumes:
+      - ../../node_modules:/work/node_modules:ro
+      - ../../packages/contracts:/work/packages/contracts:ro
+      - ../../packages/service-io:/work/packages/service-io:ro
+      - ../../apps/ordering/dist:/work/apps/ordering/dist:ro
+      - ../../apps/ordering/node_modules:/work/apps/ordering/node_modules:ro
+      - ../../apps/ordering/package.json:/work/apps/ordering/package.json:ro
+      - ${LAB_DIR}/ordering:/run/shop:ro
   checks:
     <<: *node
     command: [node, --test, --test-concurrency=1, --test-timeout=15000, tests/s3/suite.mjs]

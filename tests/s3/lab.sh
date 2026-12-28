@@ -8,7 +8,7 @@ project="shop-s3-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" -f tests/s3/compose.yaml "$@"; }
 finish() {
   local status=$?
-  if [[ "$status" != 0 ]]; then lab logs --tail 30 inventory || echo "Logs unavailable" >&2; fi
+  if [[ "$status" != 0 ]]; then lab logs --tail 30 inventory ordering || echo "Logs unavailable" >&2; fi
   lab down --volumes --timeout 18 || status=1
   rm -rf -- "$LAB_DIR"
   exit "$status"
@@ -50,7 +50,7 @@ migrate() {
     exec psql -X -v ON_ERROR_STOP=1 -h db -U "${1}_migrator" -d "$1" -v checksum="$2"
   ' sh "$1" "$2" < "apps/$1/migrations/002.sql"
 }
-for app in inventory; do
+for app in inventory ordering; do
   checksum=$(sha256sum "apps/$app/migrations/002.sql" | cut -d' ' -f1)
   migrate "$app" "$checksum"
   migrate "$app" "$checksum"
@@ -60,5 +60,5 @@ for app in inventory; do
   fi
   grep -q 'Migration 002 checksum mismatch' "$LAB_DIR/drift"
 done
-lab up -d inventory
+lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks
