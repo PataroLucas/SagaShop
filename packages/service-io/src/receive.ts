@@ -6,7 +6,7 @@ import { schemas, type Owner } from './outbox.js'
 import type { Consumer } from './workers.js'
 
 export class Conflict extends Error {}
-type Handler = (client: Connection, message: Envelope) => Promise<void>
+type Handler = (client: Connection, message: Envelope) => Promise<void | Conflict>
 type Options = {
   isolated?: string[]
   incident?: (client: Connection, message: Envelope, reason: string) => Promise<void>
@@ -79,7 +79,10 @@ export function receive(owner: Owner, handle: Handler, options: Options = {}): C
         // Retain the inbox claim but undo any tentative domain writes on a protocol violation.
         await client.query('SAVEPOINT decision')
         try {
-          await handle(client, message)
+          // A read-only validation can return a conflict to keep its row locks
+          // through incident recording. Throwing discards tentative writes.
+          const rejected = await handle(client, message)
+          if (rejected) return quarantine(client, message, digest, rejected.message)
         } catch (error) {
           if (!(error instanceof Conflict)) throw error
           await client.query('ROLLBACK TO decision')

@@ -12,7 +12,7 @@
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
 | implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4 and S5 approved on 2026-12-28 |
 | current_sprint | S5 |
-| S5 | [C3](docs/reviews/s5.md#c3) IMPLEMENTED_PENDING_REVIEW · C4 authorized |
+| S5 | IMPLEMENTED_PENDING_REVIEW · [C3 and C4 in the private lab](docs/reviews/s5.md) · S5-REV UNVERIFIED |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
@@ -22,7 +22,7 @@
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
 | F3 | IMPLEMENTED_PENDING_REVIEW · [v1 contract evidence](docs/reviews/s1.md#f3--wire-contracts) · [I1 internally verified](docs/reviews/s1.md#i1-correction) |
 | F4 | IMPLEMENTED_PENDING_REVIEW · [Ordering health evidence](docs/reviews/s1.md#f4--ordering-health) · [I2 internally verified](docs/reviews/s1.md#i2-correction) |
-| application_validation | Isolated S1 through S4 checks on Docker. Full buyer checkout, cross-sprint compatibility and sustained operational targets remain UNVERIFIED. |
+| application_validation | Isolated S1 through S5 checks on Docker. Real S2 registration through checkout and sustained operational targets remain UNVERIFIED. |
 
 ## Evidence and open work
 
@@ -36,8 +36,9 @@
 - S2 added a loopback HTTPS proxy, private mTLS, Identity and Catalog with separate migrations. A frozen clean copy passed 143 tests, lint, strict types, builds, audit and isolated [Docker checks](docs/reviews/s2.md). Only the proxy publishes a host port. The S1 and S2 projects remain separate. On 2026-12-28 the owner authorized Antigravity Gemini Carbon (High) (`C-high`) to execute technical review [S2-INT](docs/reviews/s2.md#s2-technical-review) at unchanged non-Markdown fingerprint `6f6ceb6a9bb858cbd795b4d2508bbce903c4239e2e450dda2d5163f6bf3995a5`. `S2-INT` verified Identity session/grant concurrency, Argon2id/digest storage, PostgreSQL TLSv1.3 and role boundaries, and returned **request changes** with one High (`S2-F1`), one Medium (`S2-F2`) and two Low (`S2-F3`, `S2-F4`) findings. Independent critical S2 review (`S2-REV` on route `O` or `N`) remains UNVERIFIED.
 - The four [S2 corrections](docs/reviews/s2.md#local-corrections) passed local HTTPS, source budget, password saturation, lab cleanup, cursor and log correlation checks. [Return points](docs/reviews/s1-s2-checkpoints.md#s2-correction-checkpoints) identify the revision before each change.
 - [S3 verification](docs/reviews/s3.md) passed the frozen install, lint, strict types, build, 129 Vitest tests in the committed B5 snapshot (143 in the wider working copy) and 18 integration tests with separate PostgreSQL databases and mTLS. Controlled peers supplied Identity and Catalog responses. The owner excluded S2 files and Git history from this work.
-- [S4 verification](docs/reviews/s4.md) covers durable acceptance, key replay, a bounded backlog, all-or-none holds, expiry, commit, undo and private AMQPS delivery. Only the test client collects stock replies. The order stays RESERVING until orchestration is implemented in S5.
+- [S4 verification](docs/reviews/s4.md) covers durable acceptance, key replay, a bounded backlog, all-or-none holds, expiry, commit, undo and private AMQPS delivery. The standalone S4 lab uses a test reply consumer.
+- [S5 verification](docs/reviews/s5.md) covers simulated Payment, Ordering orchestration, decline, deadlines, both compensation results, cancellation, history and notifications. The owner explicitly kept S2 out of scope and public checkout closed. Only the private lab uses these routes.
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S4 before merge. Verify S3 against the real proxy, Identity and Catalog when the scope allows it. Implement C4 orchestration and verify both compensation results. Keep public checkout closed until the complete path passes.
+Obtain independent implementation reviews for S1 through S5 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. S6 resilience and recovery work needs separate owner approval.

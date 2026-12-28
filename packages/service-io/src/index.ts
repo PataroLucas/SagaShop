@@ -101,7 +101,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     const isPublic = typeof access === 'string'
     app.route<{ Params: Record<string, string>, Querystring: Record<string, string>, Body: Buffer }>({
       method: method as 'GET' | 'POST' | 'PUT' | 'DELETE',
-      url: path!.replace('{sku}', ':sku'),
+      url: path!.replace('{sku}', ':sku').replace('{id}', ':id'),
       async handler(req, reply) {
         const socket = req.raw.socket
         const caller = isPublic ? 'proxy' : 'ordering'
@@ -126,6 +126,9 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
             params: req.params, query: req.query, headers, ...(req.body === undefined ? {} : { body: req.body }),
           }, caller)
           if (!input) throw rejected(operation, req.body)
+          // UUID path parameters and PostgreSQL results must agree for response
+          // validation and keyed retries, including mixed-case input.
+          if (input.params.id) input.params.id = input.params.id.toLowerCase()
           let subject = ''
           if (isPublic && authorization) {
             const session = await peer.read('POST /internal/v1/introspect', { headers: { authorization } }) as Session

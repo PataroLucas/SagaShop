@@ -3,21 +3,23 @@ import { Failure } from './failure.js'
 
 export type Connection = Pick<PoolClient, 'query'>
 type Work<T> = (client: Connection) => Promise<T>
-type Slot = 'http' | 'lookup' | 'probe' | 'handler' | 'relay' | 'timer'
+type Slot = 'http' | 'cancel' | 'lookup' | 'probe' | 'handler' | 'relay' | 'timer'
 
 // Admission precedes pool checkout. Replays and readiness keep separate capacity.
 class Slots {
-  private readonly queue: (() => void)[] = []
+  private readonly queue: { cancel: boolean, enter: () => void }[] = []
+  private preferCancel = true
   constructor(private free: number) {}
 
-  async enter() {
+  async enter(slot: Slot) {
     if (this.free > 0) {
       this.free--
       return
     }
-    if (this.queue.length >= 16) throw new Failure('retry_later')
+    const limit = slot === 'lookup' && !this.queue.some(waiter => waiter.cancel) ? 15 : 16
+    if (this.queue.length >= limit) throw new Failure('retry_later')
     await new Promise<void>((resolve, reject) => {
-      const grant = () => { clearTimeout(timer); resolve() }
+      const grant = { cancel: slot === 'cancel', enter: () => { clearTimeout(timer); resolve() } }
       const timer = setTimeout(() => {
         this.queue.splice(this.queue.indexOf(grant), 1)
         reject(new Failure('retry_later'))
@@ -27,9 +29,13 @@ class Slots {
   }
 
   leave() {
-    const next = this.queue.shift()
-    if (next) next()
-    else this.free++
+    const first = this.queue.findIndex(waiter => waiter.cancel === this.preferCancel)
+    const [next] = this.queue.splice(Math.max(0, first), 1)
+    if (!next) this.free++
+    else {
+      this.preferCancel = !next.cancel
+      next.enter()
+    }
   }
 }
 
@@ -68,9 +74,9 @@ export class Database {
   }
 
   async run<T>(slot: Slot, work: Work<T>) {
-    const gate = this.slots[slot]
+    const gate = this.slots[slot === 'cancel' ? 'lookup' : slot]
     const deadline = performance.now() + 200
-    await gate.enter()
+    await gate.enter(slot)
     try {
       const client = await this.acquire(deadline)
       let discard = false

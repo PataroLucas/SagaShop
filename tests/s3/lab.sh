@@ -9,9 +9,10 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
-  s5-payment) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
+  s5-payment|s5|s5-broker) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
+if [[ "$suite" == s5 || "$suite" == s5-broker ]]; then files+=(-f tests/s5/ordering.yaml); fi
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
@@ -76,9 +77,17 @@ if [[ "$suite" != s3 ]]; then
   cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
   cp "$LAB_DIR/inventory/db" "$LAB_DIR/checks/inventory.runtime"
 fi
-if [[ "$suite" == s5-payment ]]; then
+if [[ "$suite" == s5* ]]; then
   apply_migration payment 002
   cp "$LAB_DIR/payment/db" "$LAB_DIR/checks/payment.runtime"
+fi
+if [[ "$suite" == s5 || "$suite" == s5-broker ]]; then
+  apply_migration ordering 004
+  openssl rand 32 > "$LAB_DIR/ordering/cursor"
+fi
+if [[ "$suite" == s5-broker ]]; then
+  source tests/s5/broker.sh
+  exit 0
 fi
 if [[ "$suite" == s4-broker ]]; then
   source tests/s4/broker.sh

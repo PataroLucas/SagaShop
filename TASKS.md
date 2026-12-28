@@ -29,7 +29,7 @@ Coordinator writes all Markdown. Contributors own analysis in their replies only
 
 ## Implementation backlog
 
-P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](docs/handoffs/S2.md) after the [S1 technical closeout](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. The owner authorized S4 C1 and C2 for internal fixtures on 2026-12-28. The owner authorized local S5 C3 and C4 on 2026-12-28. S6 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S4 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
+P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](docs/handoffs/S2.md) after the [S1 technical closeout](docs/handoffs/S1.md). The owner authorized B3–B5 locally on 2026-12-28. The owner authorized S4 C1 and C2 for internal fixtures on 2026-12-28. The owner authorized local S5 C3 and C4 on 2026-12-28. S6 and later sprints remain **BLOCKED** pending owner authorization. Listed tests are minimum targeted checks. Apply the general [definition of done](AGENTS.md) to every row. S1–S5 use applicable subsets and controlled fixtures until the full flow exists. The owner of an API or event must approve changes to their section of the contract before concurrent consumer work.
 
 | ID / sprint | Depends on | Criticality · owner / preferred route | Exclusive future scope | Acceptance and required evidence |
 | --- | --- | --- | --- | --- |
@@ -57,7 +57,8 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | S4-INT / S4 | C1, C2 | Critical · lead A-xhigh | Internal AMQPS lab, relay and expiry worker | [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s4.md#internal-message-delivery) |
 | S4-REV / S4 | C1, C2, S4-INT | Critical · independent reviewer | Acceptance, lock order, replay, fencing and transport | Independent verdict **UNVERIFIED** · required before merge |
 | C3 / S5 | C1, C2 | Critical · Payment S | simulator, ledger, outcomes | One charge, decline, at most one refund, T12/T14/T17 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s5.md#c3) |
-| C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 |
+| C4 / S5 | C3 | Critical · distributed O | orchestration, timers, status, notices | Both safe results required, buyer journeys and full compensation, T08–T17 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s5.md#c4) · S2 integration excluded |
+| S5-REV / S5 | C3, C4 | Critical · independent reviewer | Payment effects, evidence, clocks, authorization, timers and transport | Independent verdict **UNVERIFIED** · required before merge |
 | R1 / S6 | C4 | Critical · reliability O | retry, repair and recovery suite | Recovery within N4, no silent loss, T13–T17/T20 |
 | O1 / S7 | R1 | Medium · operations N | telemetry profile and dashboards | Trace continuity, redaction and bounded exporter, T15/T18 |
 | H1 / S8 | R1 | Critical · security A | hardening and security suite | Negative matrix, key rotation, audit, T01–T02/T13/T19 |

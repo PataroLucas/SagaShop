@@ -1,0 +1,7 @@
+services:
+  ordering:
+    command: [node, tests/s5/manual.mjs]
+    volumes:
+      - ../../tests/s5/manual.mjs:/work/tests/s5/manual.mjs:ro
+  checks:
+    command: [node, --test, --test-timeout=25000, tests/s5/saga.mjs]

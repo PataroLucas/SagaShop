@@ -1,10 +1,12 @@
 # E-commerce Backend
 
-**S4 · Internal checkout fixtures.** Ordering accepts one quoted cart revision and Inventory reserves, commits, expires or returns stock. Run `pnpm test:s4` using the [S4 verification guide](docs/reviews/s4.md#reproduce-locally). The public proxy does not expose checkout. Run `pnpm test:s5:payment` for the [simulated payment ledger](docs/reviews/s5.md#c3).
+**S5 · Private checkout lab.** Run `pnpm test:s5` for simulated payment, order confirmation, cancellation, compensation and buyer notifications. The [S5 guide](docs/reviews/s5.md) covers verification and recovery. Identity and Catalog use controlled fixtures. Public checkout stays closed.
+
+The [S4 internal fixtures](docs/reviews/s4.md#reproduce-locally) exercise acceptance and reservations separately. Run `pnpm test:s5:payment` for the [simulated payment ledger](docs/reviews/s5.md#c3).
 
 The [S2 HTTPS lab](docs/handoffs/S2.md), [S3 cart and stock lab](docs/reviews/s3.md) and [S1 foundation](docs/reviews/s1.md#technical-closeout) remain available separately. Independent critical review is pending.
 
-For a regression, compare the [S1 and S2 recovery checkpoints](docs/reviews/s1-s2-checkpoints.md), [S3 recovery checkpoints](docs/reviews/s3.md#recovery-checkpoints) or [S4 recovery checkpoints](docs/reviews/s4.md#recovery-checkpoints).
+For a regression, compare the [S1 and S2 recovery checkpoints](docs/reviews/s1-s2-checkpoints.md), [S3 recovery checkpoints](docs/reviews/s3.md#recovery-checkpoints), [S4 recovery checkpoints](docs/reviews/s4.md#recovery-checkpoints) or [S5 recovery checkpoints](docs/reviews/s5.md#recovery-checkpoints).
 
 The central question is what a buyer can safely conclude after a timeout. An accepted order consumes one cart revision. Inventory may still reject it, a simulated charge may need a refund, and cancellation can arrive before reservation. The proposed protocol makes each of these outcomes observable and recoverable.
 
