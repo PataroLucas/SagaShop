@@ -9,10 +9,11 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
-  s5-payment|s5|s5-broker|s6-short|s6-long) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
+  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
 if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
+if [[ "$suite" == s6-repair ]]; then files+=(-f tests/s6/migrations.yaml); fi
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
@@ -61,7 +62,7 @@ migrate() {
 }
 apply_migration() {
   local app=$1 version=$2 checksum
-  checksum=$(sha256sum "apps/$app/migrations/$version.sql" | cut -d' ' -f1)
+  checksum=$(cat "apps/$app/migrations/$version.sql" "${@:3}" | sha256sum | cut -d' ' -f1)
   migrate "$app" "$checksum" "$version"
   migrate "$app" "$checksum" "$version"
   if migrate "$app" "$(printf '%064d' 0)" "$version" > "$LAB_DIR/drift" 2>&1; then

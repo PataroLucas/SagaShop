@@ -2,6 +2,7 @@
 source tests/s5/prepare-broker.sh
 files+=(-f tests/s6/compose.yaml)
 mkdir "$LAB_DIR/events"
+if [[ "$suite" == s6-repair ]]; then source tests/s6/migrate.sh; fi
 
 # File barriers let the host control only its Compose project. The test process
 # receives neither a Docker socket nor host credentials.
@@ -38,4 +39,5 @@ outage() {
 case "$suite" in
   s6-short) outage 20 ;;
   s6-long) outage 300 ;;
+  s6-repair) source tests/s6/repair.sh ;;
 esac

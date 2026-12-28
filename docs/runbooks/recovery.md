@@ -1,4 +1,4 @@
-# Recovery exercises · design only
+# Recovery exercises · private lab
 
 No commands are authorized by this guide. Use only isolated, approved lab environments. Capture timeline, incident owner, affected IDs, queue and outbox ages, database health, visible state and last successful transition before acting. Protect credentials and customer details.
 
@@ -16,3 +16,19 @@ No commands are authorized by this guide. Use only isolated, approved lab enviro
 **Replay limits.** Distinguish a publisher retry from an operator reissue. Do not reintroduce forward work after compensation starts. An already leased or delayed packet is covered by participant fences. Inspect and repair a parked route before resuming publication. For a parked obsolete forward row, preserve its history, verify the corresponding durable fence and retire it under the order lock with an audit entry. Do not record it as delivered. Never retire a required undo, result or live forward step. Beyond the 30-day operational replay window, keep the incident isolated for explicit reconciliation. Automatic recovery of pending work is independent of that manual replay limit.
 
 **Recovery limits.** Local persistent volumes target zero lost acknowledged DB commits during process restarts with intact storage. They do not protect against disk loss. Before a restore drill, plan a quiescent snapshot with ingress stopped, queues drained, workers stopped and manifests for every store. Rehearse restoration into an isolated environment. No guaranteed recovery point for a destroyed host. Never purge queues, synthesize payment approval, delete tombstones or mark a repair complete on broker acknowledgment alone.
+
+## S6 private repair procedure
+
+Use only the disposable network created by `pnpm test:s6:repair`. The [driver](../../tests/s6/repair.sh) removes and restores a binding for each producer. The host topology operator performs the binding repair. No service receives configuration rights. The checked migrations include the service file followed by the shared [start](../../packages/service-io/migrations/001-start.sql) and [finish](../../packages/service-io/migrations/001-finish.sql) files in the checksum. The [fixture provisioner](../../tests/s6/migrate.sh) grants one replay login per database. Only the test controller receives those credentials.
+
+1. Isolate the affected order. Have the producer owner verify the operation, original transport ID, timestamp, quarantine reason and SHA-256 digest of the stored UTF-8 envelope. Compare the consumer inbox and observed outcome through its own owner. Stop on a conflict or an unresolved restore. Preserve quarantine and the original bytes.
+2. Restore the exact approved binding and confirm the target is available. Use the sender's dedicated replay login. Bind a fresh UUID ticket, original message UUID, action and reviewed digest (32 bytes) as parameters to the function in that service's schema. For example, the Ordering statement is `SELECT ordering.repair($1,$2,$3,$4)`. Never pass secrets, new payloads or money. Retry the same ticket after an ambiguous result.
+3. Check the service-owned repair audit, outstanding outbox and recipient evidence. A queued repair alone does not prove completion. Verify the resulting observations, guard, net ledger and stock movement before closing the incident. A denial, contradictory outcome, malformed envelope or unknown effect requires investigation. No repair clears a review flag.
+
+| Action | Required evidence | Durable result |
+| --- | --- | --- |
+| RESUME | Ten routing returns and an eligible original command or participant outcome within 30 days | Release the parked row with its original bytes and ID. |
+| RETIRE | Obsolete parked Ordering forward intent and the corresponding observed safe fence, with no pending review | Preserve history with retired_at and no sent mark. |
+| REISSUE | Missing Ordering compensation reply after escalation and five automatic retries, no pending attempt, last confirm at least 15 s old | Insert a new transport ID for the same undo operation. Retain the original attempt and both IDs. |
+
+A fresh valid ticket records the session principal, request, action, original ID, digest, replacement ID when applicable, decision and time in the same transaction. A reused ticket with changed input is denied. Normal runtime logins cannot invoke the repair function or unpark an intent directly. Replays outside the window require separate reconciliation. The age limit does not expire unsent automatic work.
