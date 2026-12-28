@@ -25,6 +25,7 @@ const scope = {
     return {
       ImportDeclaration: node => inspect(node.source),
       ImportExpression: node => inspect(node.source),
+      TSImportType: node => inspect(node.source),
       ExportAllDeclaration: node => inspect(node.source),
       ExportNamedDeclaration: node => { if (node.source) inspect(node.source) },
     }

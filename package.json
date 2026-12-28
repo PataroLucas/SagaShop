@@ -7,7 +7,7 @@
   },
   "packageManager": "pnpm@11.29.1",
   "scripts": {
-    "lint": "eslint apps packages --max-warnings 0",
+    "lint": "eslint apps packages tests infrastructure/compose --max-warnings 0",
     "build:shared": "pnpm --filter @shop/service-io... run build",
     "typecheck": "pnpm run build:shared && pnpm -r run typecheck",
     "test": "pnpm run build:shared && pnpm run test:unit",
