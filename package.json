@@ -12,6 +12,7 @@
     "typecheck": "pnpm run build:shared && pnpm -r run typecheck",
     "test": "pnpm run build:shared && pnpm run test:unit",
     "test:unit": "vitest run apps packages tests/unit",
+    "test:s3": "bash tests/s3/check.sh",
     "build": "pnpm -r run build",
     "check": "pnpm lint && pnpm typecheck && pnpm run test:unit && pnpm build"
   },

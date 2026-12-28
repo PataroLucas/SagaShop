@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+export LAB_DIR LAB_USER
+LAB_DIR=$(mktemp -d)
+LAB_USER="$(id -u):$(id -g)"
+project="shop-s3-$(openssl rand -hex 8)"
+lab() { docker compose -p "$project" -f tests/s3/compose.yaml "$@"; }
+finish() {
+  local status=$?
+  if [[ "$status" != 0 ]]; then lab logs --tail 30 inventory || echo "Logs unavailable" >&2; fi
+  lab down --volumes --timeout 18 || status=1
+  rm -rf -- "$LAB_DIR"
+  exit "$status"
+}
+trap finish EXIT
+mkdir "$LAB_DIR"/{db,inventory,ordering,checks}
+(
+  cd "$LAB_DIR"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj /CN=S3-test -keyout ca.key -out ca.crt 2>/dev/null
+  for name in db inventory ordering proxy identity; do
+    sans="DNS:$name"
+    if [[ "$name" == identity ]]; then sans="DNS:identity,DNS:catalog"; fi
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$name" \
+      -keyout "$name.key" -out request.csr 2>/dev/null
+    openssl x509 -req -in request.csr -CA ca.crt -CAkey ca.key -days 1 -out "$name.crt" \
+      -extfile <(echo "subjectAltName=$sans") 2>/dev/null
+    if [[ -d "$name" ]]; then
+      cp ca.crt "$name/"
+      cp "$name.crt" "$name/server.crt"
+      cp "$name.key" "$name/server.key"
+    fi
+  done
+  cp ca.crt {identity,ordering,proxy}.{key,crt} checks/
+  for name in identity catalog ordering inventory payment; do
+    openssl rand -hex 32 > "db/$name"
+    openssl rand -hex 32 > "db/${name}_migrator"
+    if [[ -d "$name" ]]; then
+      cp "db/$name" "$name/db"
+      cp "db/${name}_migrator" "checks/$name"
+    fi
+  done
+  openssl rand -hex 32 > db/admin
+)
+lab up -d --wait --wait-timeout 40 db
+migrate() {
+  lab exec -T -u postgres db sh -c '
+    export PGPASSWORD=$(cat "/run/bootstrap/${1}_migrator") PGSSLMODE=verify-full PGSSLROOTCERT=/run/bootstrap/ca.crt
+    exec psql -X -v ON_ERROR_STOP=1 -h db -U "${1}_migrator" -d "$1" -v checksum="$2"
+  ' sh "$1" "$2" < "apps/$1/migrations/002.sql"
+}
+for app in inventory; do
+  checksum=$(sha256sum "apps/$app/migrations/002.sql" | cut -d' ' -f1)
+  migrate "$app" "$checksum"
+  migrate "$app" "$checksum"
+  if migrate "$app" "$(printf '%064d' 0)" > "$LAB_DIR/drift" 2>&1; then
+    echo "Checksum drift accepted in $app" >&2
+    exit 1
+  fi
+  grep -q 'Migration 002 checksum mismatch' "$LAB_DIR/drift"
+done
+lab up -d inventory
+lab run --rm --use-aliases --no-deps checks

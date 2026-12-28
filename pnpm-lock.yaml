@@ -24,6 +24,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.6(@types/node@26.6.12))
 
+  apps/inventory:
+    dependencies:
+      '@shop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@shop/service-io':
+        specifier: workspace:*
+        version: link:../../packages/service-io
+
   apps/ordering:
     dependencies:
       amqplib:
