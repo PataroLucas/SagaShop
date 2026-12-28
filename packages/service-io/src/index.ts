@@ -6,6 +6,8 @@ import {
   decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
 } from '@shop/contracts'
 import { workers, type Jobs } from './workers.js'
+import { collector } from './collector.js'
+import { Traces, type Span } from './traces.js'
 import { Database } from './database.js'
 import { Failure } from './failure.js'
 import { peers, type ReadPeer } from './peer.js'
@@ -47,8 +49,9 @@ function rejected(operation: HttpOperation, body?: Buffer) {
 }
 
 export async function start(service: 'ordering' | 'inventory' | 'payment', setup: Setup, migration = 2, jobs?: Jobs) {
-  const log = (operation: string, outcome: string | number, traceId?: string) =>
-    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), service, operation, outcome, traceId }) + '\n')
+  const log = (operation: string, outcome: string | number) =>
+    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: operation === 'startup' ? 'info' : 'warn',
+      service, operation, outcome }) + '\n')
   const file = (name: string) => readFileSync('/run/shop/' + name)
   const tls = { ca: file('ca.crt'), cert: file('server.crt'), key: file('server.key') }
   const password = file('db').toString().trim()
@@ -63,15 +66,37 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   })
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
-  app.addHook('onRequest', async (_, reply) => { reply.header('cache-control', 'no-store') })
-  app.addHook('onResponse', async (req, reply) => { log(req.routeOptions.url ?? 'unknown', reply.statusCode, req.id) })
+  const traces = process.env.SHOP_TELEMETRY === '1' ? new Traces(service, collector(tls)) : undefined
+  const exporter = traces && setInterval(() => { void traces.flush() }, 200).unref()
+  const spans = new WeakMap<object, Span>()
+  app.addHook('onRequest', (req, reply, done) => {
+    reply.header('cache-control', 'no-store')
+    if (!traces) return done()
+    const route = req.routeOptions.url
+    const socket = req.raw.socket
+    const parents = req.raw.headersDistinct.traceparent
+    const trusted = route === '/internal/v1/availability' && socket instanceof TLSSocket && socket.authorized &&
+      socket.getPeerX509Certificate()?.checkHost('ordering', { subject: 'never', wildcards: false })
+    const span = traces.start(route ? req.method + ' ' + route : 'unknown', 'server',
+      trusted && parents?.length === 1 ? parents[0] : undefined)
+    spans.set(req, span)
+    span.run(done)
+  })
+  app.addHook('onResponse', async (req, reply) => {
+    const span = spans.get(req)
+    const outcome = reply.statusCode
+    span?.end(outcome, outcome >= 400)
+    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: outcome >= 500 ? 'error' : 'info',
+      service, operation: req.routeOptions.url ?? 'unknown', outcome, durationMs: reply.elapsedTime,
+      requestId: req.id, traceId: span?.traceId ?? req.id }) + '\n')
+  })
   app.setNotFoundHandler(() => { throw new Failure('not_found') })
   app.setErrorHandler((error, req, reply) => {
     const code = error instanceof Failure ? error.code :
       error instanceof Error && 'statusCode' in error ?
         error.statusCode === 413 ? 'body_too_large' : error.statusCode === 415 ? 'unsupported_media' : 'invalid_request'
         : 'unexpected'
-    const result = problem(code, req.id, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
+    const result = problem(code, spans.get(req)?.traceId ?? req.id, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
     return reply.code(result.status).headers(result.headers).send(result.body)
   })
 
@@ -137,7 +162,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
             subject = session.subject.toLowerCase()
           }
           const response = await routes[operation]!({
-            input, subject, traceId: req.id, key: headers['idempotency-key']?.toLowerCase() ?? '',
+            input, subject, traceId: spans.get(req)?.traceId ?? req.id, key: headers['idempotency-key']?.toLowerCase() ?? '',
           })
           if (!validResponse(input, response)) throw Error('Response failed contract validation')
           return reply.code(response.status).headers(response.headers ?? {}).send(response.body)
@@ -153,6 +178,8 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     setTimeout(() => process.exit(1), 15000).unref()
     await Promise.all([app.close(), background?.close()])
     peer.close()
+    clearInterval(exporter)
+    await traces?.close()
     await db.close()
   }
   process.once('SIGTERM', close)

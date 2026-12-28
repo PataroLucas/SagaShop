@@ -37,6 +37,7 @@ outage() {
   fi
 }
 case "$suite" in
+  s7-*) source tests/s7/lab.sh ;;
   s6-short) outage 20 ;;
   s6-long) outage 300 ;;
   s6-restore) source tests/s6/restore.sh ;;

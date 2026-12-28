@@ -1,5 +1,6 @@
 import { Agent, request } from 'node:https'
 import { decodeRequest, readResponse, type HttpRequest } from '@shop/contracts'
+import { activeSpan } from './traces.js'
 import { Failure } from './failure.js'
 
 const targets = {
@@ -18,8 +19,10 @@ export function peers(service: string, tls: { ca: Buffer, key: Buffer, cert: Buf
     const [host, timeout] = targets[operation]
     const [method, template] = operation.split(' ')
     const path = template!.replace('{sku}', checked.params.sku ?? '')
+    const span = activeSpan()?.child(operation, 'client')
+    const headers = span ? { ...input.headers, traceparent: span.header } : input.headers
     return new Promise<unknown>((resolve, reject) => {
-      const req = request({ agent, host, port: 8443, path, method, headers: input.headers,
+      const req = request({ agent, host, port: 8443, path, method, headers,
         signal: AbortSignal.timeout(timeout),
       }, res => {
         const status = res.statusCode ?? 0
@@ -50,6 +53,12 @@ export function peers(service: string, tls: { ca: Buffer, key: Buffer, cert: Buf
       })
       req.on('error', cause => reject(new Failure('dependency_unavailable', { cause })))
       req.end(input.body)
+    }).then(value => {
+      span?.end(200)
+      return value
+    }, (error: unknown) => {
+      span?.end('failed', true)
+      throw error
     })
   }
   return { read, close: () => agent.destroy() }

@@ -1,17 +1,18 @@
 # Project state
 
-2026-12-28, America/Sao_Paulo. **Phase 6 · S6 resilience.** The owner authorized R1 with tests and separate local commits. Simulated payments only. Keep S2 outside the lab and public checkout closed.
+2026-12-28, America/Sao_Paulo. **Phase 7 · S7 observability.** The owner authorized O1 with tests and separate local commits. Simulated payments only. Keep S2 outside the lab and public checkout closed.
 
 | Control | Value |
 | --- | --- |
-| execution_mode | IMPLEMENTATION · through S6 only |
+| execution_mode | IMPLEMENTATION · through S7 only |
 | active_profile | OpenAI Codex · gpt-6.3-astra · xhigh |
-| active_phase | 6 · Resilience |
+| active_phase | 7 · Observability |
 | architecture_approved | true · Gate 1 approved on 2026-12-27 |
 | preliminary_independent_review_completed | true |
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
-| implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4, S5 and S6 approved on 2026-12-28 |
-| current_sprint | S6 |
+| implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4, S5, S6 and S7 approved on 2026-12-28 |
+| current_sprint | S7 |
+| S7 | [O1](docs/reviews/s7.md) IN_PROGRESS · HTTP tracing and bounded export verified |
 | S6 | [R1](docs/reviews/s6.md) IMPLEMENTED_PENDING_REVIEW · private recovery, repair and restore verified locally · S6-REV UNVERIFIED |
 | S5 | IMPLEMENTED_PENDING_REVIEW · [C3 and C4 in the private lab](docs/reviews/s5.md) · S5-REV UNVERIFIED |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
@@ -43,4 +44,4 @@
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S6 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. The next implementation item is O1 in S7, pending owner authorization.
+Obtain independent implementation reviews for S1 through S6 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. Complete O1 in the private lab. S8 requires a separate decision.

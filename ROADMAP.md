@@ -1,6 +1,6 @@
 # Roadmap and implementation estimates
 
-The architecture passed Gate 1 on 2026-12-27. The owner approved S1 at Gate 2 and subsequently authorized S2 on 2026-12-27. The owner approved local S3 implementation on 2026-12-28. The owner approved local S4 (C1 and C2) on 2026-12-28. The owner approved local S5 (C3 and C4) on 2026-12-28. The owner approved local S6 (R1) on 2026-12-28. S7 requires a separate decision. Sprint names describe reviewable increments. Estimates are rough focused engineering days for one developer familiar with TypeScript and Docker, including documentation and verification. They exclude approval waits, learning time and external outages.
+The architecture passed Gate 1 on 2026-12-27. The owner approved S1 at Gate 2 and subsequently authorized S2 on 2026-12-27. The owner approved local S3 implementation on 2026-12-28. The owner approved local S4 (C1 and C2) on 2026-12-28. The owner approved local S5 (C3 and C4) on 2026-12-28. The owner approved local S6 (R1) on 2026-12-28. The owner approved local S7 (O1) on 2026-12-28. S8 requires a separate decision. Sprint names describe reviewable increments. Estimates are rough focused engineering days for one developer familiar with TypeScript and Docker, including documentation and verification. They exclude approval waits, learning time and external outages.
 
 | Phase | Sprint | Increment, dependency and exit | Effort | Learning exercise at closeout |
 | --- | --- | --- | --- | --- |

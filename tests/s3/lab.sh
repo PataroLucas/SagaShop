@@ -9,11 +9,11 @@ files=(-f tests/s3/compose.yaml)
 case "$suite" in
   s3) ;;
   s4|s4-broker) files+=(-f tests/s4/compose.yaml) ;;
-  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair|s6-faults|s6-pressure|s6-restart|s6-restore) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
+  s5-payment|s5|s5-broker|s6-short|s6-long|s6-repair|s6-faults|s6-pressure|s6-restart|s6-restore|s7-traces) files+=(-f tests/s4/compose.yaml -f tests/s5/compose.yaml) ;;
   *) exit 2 ;;
 esac
-if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
-if [[ "$suite" == s6-* ]]; then files+=(-f tests/s6/migrations.yaml); fi
+if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s[67]-* ]]; then files+=(-f tests/s5/ordering.yaml); fi
+if [[ "$suite" == s[67]-* ]]; then files+=(-f tests/s6/migrations.yaml); fi
 project="shop-$suite-$(openssl rand -hex 8)"
 lab() { docker compose -p "$project" "${files[@]}" "$@"; }
 finish() {
@@ -82,15 +82,15 @@ if [[ "$suite" != s3 ]]; then
   cp "$LAB_DIR/ordering/db" "$LAB_DIR/checks/ordering.runtime"
   cp "$LAB_DIR/inventory/db" "$LAB_DIR/checks/inventory.runtime"
 fi
-if [[ "$suite" == s5* || "$suite" == s6-* ]]; then
+if [[ "$suite" == s5* || "$suite" == s[67]-* ]]; then
   apply_migration payment 002
   cp "$LAB_DIR/payment/db" "$LAB_DIR/checks/payment.runtime"
 fi
-if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s6-* ]]; then
+if [[ "$suite" == s5 || "$suite" == s5-broker || "$suite" == s[67]-* ]]; then
   apply_migration ordering 004
   openssl rand 32 > "$LAB_DIR/ordering/cursor"
 fi
-if [[ "$suite" == s6-* ]]; then
+if [[ "$suite" == s[67]-* ]]; then
   source tests/s6/lab.sh
   exit 0
 fi
