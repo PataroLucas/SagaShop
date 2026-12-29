@@ -11,3 +11,11 @@ unset operator_password
 for service in identity catalog; do
   psql -X -v ON_ERROR_STOP=1 -U postgres -d "$service" -f "/migrations/$service/002.sql"
 done
+if [ "${SHOP_S3:-0}" = 1 ]; then
+  for service in inventory ordering; do
+    migration="/migrations/$service/002.sql"
+    checksum=$(sha256sum "$migration")
+    PGOPTIONS="-c role=${service}_migrator" psql -X -v ON_ERROR_STOP=1 -U postgres -d "$service" \
+      -v checksum="${checksum%% *}" -f "$migration"
+  done
+fi

@@ -17,14 +17,24 @@ x-http: &http
     timeout: 3s
     retries: 3
 
+x-shopping: &shopping
+  <<: *http
+  profiles: [shopping]
+  networks: [private, data]
+  depends_on: { db: { condition: service_healthy } }
+  environment: { SHOP_TRUST_PROXY_TRACE: "1" }
+
 services:
   db:
     extends: { file: compose.yaml, service: db }
+    environment: { SHOP_S3: "${SHOP_S3:-0}" }
     volumes:
       - ./.local/${LAB:-shop-s2}/db:/run/shop:ro
       - ./infrastructure/compose/init-core.sh:/docker-entrypoint-initdb.d/20-core.sh:ro
       - ./apps/identity/migrations:/migrations/identity:ro
       - ./apps/catalog/migrations:/migrations/catalog:ro
+      - ./apps/inventory/migrations/002.sql:/migrations/inventory/002.sql:ro
+      - ./apps/ordering/migrations/002.sql:/migrations/ordering/002.sql:ro
 
   proxy:
     <<: *http
@@ -65,6 +75,29 @@ services:
       - ./apps/catalog/node_modules:/work/apps/catalog/node_modules:ro
       - ./apps/catalog/dist:/work/apps/catalog/dist:ro
       - ./.local/${LAB:-shop-s2}/catalog:/run/shop:ro
+
+  inventory:
+    <<: *shopping
+    working_dir: /work/apps/inventory
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./packages/service-io:/work/packages/service-io:ro
+      - ./apps/inventory/node_modules:/work/apps/inventory/node_modules:ro
+      - ./apps/inventory/dist:/work/apps/inventory/dist:ro
+      - ./.local/${LAB:-shop-s2}/inventory:/run/shop:ro
+
+  ordering:
+    <<: *shopping
+    working_dir: /work/apps/ordering
+    command: [node, dist/api.js]
+    volumes:
+      - ./node_modules:/work/node_modules:ro
+      - ./packages/contracts:/work/packages/contracts:ro
+      - ./packages/service-io:/work/packages/service-io:ro
+      - ./apps/ordering/node_modules:/work/apps/ordering/node_modules:ro
+      - ./apps/ordering/dist:/work/apps/ordering/dist:ro
+      - ./.local/${LAB:-shop-s2}/ordering:/run/shop:ro
 
   callers:
     <<: *http

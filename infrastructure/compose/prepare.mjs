@@ -4,7 +4,8 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { routes } from '../../packages/contracts/dist/messages.js'
 
 const name = process.env.LAB ?? 'shop-s1'
-const core = /^shop-s2(?:-test-[a-f0-9]{10})?$/.test(name)
+const core = /^shop-s2(?:-s3)?(?:-test-[a-f0-9]{10})?$/.test(name)
+const shopping = name.startsWith('shop-s2-s3')
 if (!core && !/^shop-s1[a-z0-9-]*$/.test(name)) throw Error('Invalid lab name')
 const root = '.local/' + name
 const secret = () => randomBytes(32).toString('hex')
@@ -13,6 +14,7 @@ mkdirSync('.local', { recursive: true, mode: 0o700 })
 // Refuse to replace a CA or credentials on a second run.
 mkdirSync(root, { mode: 0o700 })
 const dirs = core ? ['db', 'proxy', 'identity', 'catalog', 'checks'] : ['db', 'broker', 'ordering', 'checks']
+if (shopping) dirs.push('inventory', 'ordering')
 for (const dir of dirs) mkdirSync(root + '/' + dir)
 
 function openssl(...args) {
@@ -35,7 +37,9 @@ if (core) {
   issue('catalog', 'serverAuth,clientAuth')
   save('catalog/cursor', secret())
   save('db/identity_operator', secret())
-  if (name.includes('-test-')) {
+  if (shopping) {
+    for (const service of ['inventory', 'ordering']) issue(service, 'serverAuth,clientAuth')
+  } else if (name.includes('-test-')) {
     for (const client of ['ordering', 'inventory', 'payment']) issue(client, 'clientAuth', 'checks/' + client)
   }
 } else issue('broker')
@@ -47,7 +51,7 @@ for (const service of roles) {
   save('db/' + service, password)
   save('db/' + service + '_migrator', secret())
   if (!core) save('checks/' + service + '.pg', password)
-  if (core ? ['identity', 'catalog'].includes(service) : service === 'ordering') save(service + '/db', password)
+  if (dirs.includes(service)) save(service + '/db', password)
 }
 if (core) process.exit(0)
 

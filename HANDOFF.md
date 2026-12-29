@@ -3,11 +3,11 @@
 Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
 OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
 
-**2B** · Verified all nine S2 check groups against the expanded proxy in `shop-s2-test-a1dc789ec6`, including Identity races, Catalog, HTTPS, limits, redaction and cross-service correlation.
+**3A** · Added the opt-in `shopping` profile for `shop-s2-s3` and its disposable test projects. The launcher selects S3 services and checksum migrations together. Ordering runs only `dist/api.js`. Both owners use their own DB credentials, dual-purpose mTLS certificates and loopback readiness checks.
 
-An offline install lacked cached registry metadata. A clean `pnpm install --frozen-lockfile` and `pnpm test:s2` passed. The disposable copy, containers, networks and database volume were removed.
+The isolated provisioning check initially rejected the new lab name. It now verifies four S2 services versus six joint services, one published loopback port, exact certificate SAN and both EKUs, password pairing and the probe definitions. Shell syntax and `pnpm check` passed with 186 tests, lint, strict types and nine builds. Live migrations are pending.
 
-**Next action** · 3A · Provision the joint shopping profile, credentials, migration checksums and health checks.
+**Next action** · 3B · Exercise real registration through quote, inspect applied checksums and run regressions S2–S5.
 
 ## Resume on another PC
 
