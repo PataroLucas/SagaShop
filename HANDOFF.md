@@ -3,11 +3,11 @@
 Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
 OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
 
-**1B tests** · Added five mTLS regression cases covering withheld bodies, caller restrictions, saturation and recovery, header hygiene and malformed paths. Both services now have executable loopback checks.
+**1B** · Verified the admission and loopback regressions with real PostgreSQL and mTLS in `shop-s3-97c441e237bbbb56`.
 
-`pnpm check` passed with 180 tests, lint, strict types and nine builds. `bash -n tests/s3/lab.sh` passed. The full S3 suite is pending.
+`bash tests/s3/check.sh` passed with 171 isolated unit tests, 22 integration tests and one advisory test. Both loopback checks passed. Container, network and volume inventories matched the starting snapshot. The separate skills commit `20564d0` was already on the remote.
 
-**Next action** · Run `bash tests/s3/check.sh` on this checkpoint.
+**Next action** · 2A · Verify and fix key, Location, cart error and trace propagation.
 
 ## Resume on another PC
 
