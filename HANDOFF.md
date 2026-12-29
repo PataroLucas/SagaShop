@@ -1,13 +1,12 @@
 # SagaShop · S3-REV-FIX
 
-Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
-OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
+Phase 4 · S3 · `VERIFYING_REGRESSIONS` · 2026-12-29 (America/Sao_Paulo)
+Implementation: OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
+Checkpoint safety-net capture & verification: Antigravity · Gemini Neon (separate quota pool, zero code modifications).
 
-**3A** · Added the opt-in `shopping` profile for `shop-s2-s3` and its disposable test projects. The launcher selects S3 services and checksum migrations together. Ordering runs only `dist/api.js`. Both owners use their own DB credentials, dual-purpose mTLS certificates and loopback readiness checks.
+**3B (code & live S2↔S3 E2E verified)** · Codex completed all code edits for `S3-REV-1` (`1A`–`1B`) and `S3-REV-2` (`2A`–`3B`), then hit OpenAI's usage limit at `00:27:59 -03` (reset reported at `01:49 AM`) right after writing `package.json`, `tests/integration/s2.mjs` and `tests/integration/shopping.mjs`. Antigravity captured those untouched files, ran `pnpm check` (186 tests in 17 files, lint `--max-warnings 0`, strict types, 9 builds) and ran `pnpm test:s2-s3` (`shop-s2-s3-test-28c7cd21a3`, all 6 containers healthy): all 5 live E2E groups passed (topology/checksums/owners, real sessions/grants/offer/keyed stock replay+conflict, cart isolation/`422 invalid_quantity`/quotes/advisories, all 5 checkout & notification routes staying `404`, and W3C `traceparent` correlation/edge trace reset/log redaction) with full teardown.
 
-The isolated provisioning check initially rejected the new lab name. It now verifies four S2 services versus six joint services, one published loopback port, exact certificate SAN and both EKUs, password pairing and the probe definitions. Shell syntax and `pnpm check` passed with 186 tests, lint, strict types and nine builds. Live migrations are pending.
-
-**Next action** · 3B · Exercise real registration through quote, inspect applied checksums and run regressions S2–S5.
+**Next action** · Run remaining full regressions (`pnpm test:s3`, `pnpm test:s4`, `pnpm test:s5`), record local evidence in `docs/reviews/s3.md` (Codex route after `01:49 AM` if needed), and execute independent `S3-RECHECK` before merging `fix/s3-rev-high` into `main`.
 
 ## Resume on another PC
 
@@ -15,9 +14,8 @@ Use a clean clone with Node 26.15.1, pnpm 11.29.1, Docker Compose and OpenSSL.
 
 ```bash
 git fetch origin
-git switch fix/s3-rev-high
-git merge --ff-only origin/fix/s3-rev-high
-git log -1 --stat
+git checkout -B fix/s3-rev-high origin/fix/s3-rev-high
+git log -n 8 --oneline
 pnpm install --frozen-lockfile
 ```
 

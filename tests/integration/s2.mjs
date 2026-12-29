@@ -1,15 +1,17 @@
 import { checkLogs } from './s2-logs.mjs'
 import { catalog } from './catalog.mjs'
+import { shopping } from './shopping.mjs'
 import { races } from './identity-races.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, rmSync } from 'node:fs'
 import { request } from 'node:https'
 import { connect } from 'node:tls'
 import { decodeRequest, readResponse, validProblem } from '../../packages/contracts/dist/index.js'
 
-const LAB = 'shop-s2-test-' + randomBytes(5).toString('hex')
+const joint = process.argv.includes('--shopping')
+const LAB = (joint ? 'shop-s2-s3-test-' : 'shop-s2-test-') + randomBytes(5).toString('hex')
 const env = { ...process.env, LAB }
 const compose = (...args) => execFileSync('sh', ['infrastructure/compose/s2.sh', ...args],
   { env, encoding: 'utf8', timeout: 90_000 }).trim()
@@ -134,12 +136,15 @@ execFileSync(process.execPath, ['infrastructure/compose/prepare.mjs'], { env })
 // Simulate a mounted secret written by a line-oriented tool in this fresh lab.
 appendFileSync('.local/' + LAB + '/catalog/cursor', '\n')
 // Signals do not run JS finally blocks by default. Restrict cleanup to this
-// randomly named project and keep the named database volume for inspection.
+// randomly named project. Only the standalone S2 lab retains its fixtures.
 let stopped = false
 function stop() {
   if (stopped) return
   stopped = true
-  compose('down')
+  if (joint) {
+    compose('down', '--volumes')
+    rmSync('.local/' + LAB, { recursive: true })
+  } else compose('down')
 }
 process.once('SIGINT', () => { stop(); process.exit(130) })
 process.once('SIGTERM', () => { stop(); process.exit(143) })
@@ -149,6 +154,13 @@ try {
   assert.match(published, /^127\.0\.0\.1:[1-9]\d{0,4}$/)
   port = Number(published.split(':')[1])
   if (Number(env.S2_TEST_PORT)) assert.equal(port, Number(env.S2_TEST_PORT))
+  if (joint) await shopping({ sql, credentials, signup, login, call, current, grant, compose, sensitive })
+  else await standalone()
+} finally {
+  stop()
+}
+
+async function standalone() {
   const deniedTrace = await identity()
   await races({ env, sql, credentials, signup, login, call, current, callers, grant })
   const staffToken = await catalog({ sql, credentials, signup, login, call, current, callers, grant, compose })
@@ -179,8 +191,6 @@ try {
   await call('GET', '/v1/products', 429)
   console.log('PASS source limit despite forwarded addresses')
   checkLogs({ compose, env, deniedTrace, sensitive })
-} finally {
-  stop()
 }
 
 function callers(scenario, token) {

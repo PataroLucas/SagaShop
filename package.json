@@ -27,6 +27,7 @@
     "test:s5:payment": "pnpm build:s5 && bash tests/s3/lab.sh s5-payment",
     "test:s4": "pnpm build && bash tests/s3/lab.sh s4 && bash tests/s3/lab.sh s4-broker",
     "test:s3": "bash tests/s3/check.sh",
+    "test:s2-s3": "pnpm build && node tests/integration/s2.mjs --shopping",
     "test:s2": "pnpm build && node tests/integration/s2.mjs",
     "build": "pnpm -r run build",
     "check": "pnpm lint && pnpm typecheck && pnpm run test:unit && pnpm build"
