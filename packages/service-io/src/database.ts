@@ -1,16 +1,19 @@
 import { Pool, type PoolClient } from 'pg'
+import type { Metrics } from './metrics.js'
 import { RolledBack } from './retry.js'
 import { Failure } from './failure.js'
 
 export type Connection = Pick<PoolClient, 'query'>
 type Work<T> = (client: Connection) => Promise<T>
-type Slot = 'http' | 'cancel' | 'lookup' | 'probe' | 'handler' | 'relay' | 'timer'
+export type Slot = 'http' | 'cancel' | 'lookup' | 'probe' | 'handler' | 'relay' | 'timer' | 'monitor'
 
 // Admission precedes pool checkout. Replays and readiness keep separate capacity.
 class Slots {
   private readonly queue: { cancel: boolean, enter: () => void }[] = []
   private preferCancel = true
   constructor(private free: number) {}
+
+  get available() { return this.free > 0 }
 
   async enter(slot: Slot) {
     if (this.free > 0) {
@@ -63,7 +66,8 @@ export class Database {
     handler: new Slots(2), relay: new Slots(1), timer: new Slots(1),
   }
 
-  constructor(name: 'ordering' | 'inventory' | 'payment', ca: Buffer, password: string, onError: () => void) {
+  constructor(name: 'ordering' | 'inventory' | 'payment', ca: Buffer, password: string, onError: () => void,
+    readonly metrics?: Metrics) {
     this.onError = onError
     this.pool = new Pool({
       host: 'db', user: name, database: name, password, application_name: name,
@@ -75,11 +79,18 @@ export class Database {
   }
 
   async run<T>(slot: Slot, work: Work<T>) {
-    const gate = this.slots[slot === 'cancel' ? 'lookup' : slot]
-    const deadline = performance.now() + 200
-    await gate.enter(slot)
+    const gate = this.slots[slot === 'cancel' ? 'lookup' : slot === 'monitor' ? 'timer' : slot]
+    const start = performance.now()
+    const deadline = start + 200
+    this.metrics?.waiting(slot)
+    let admitted = false
+    let acquired = false
     try {
+      await gate.enter(slot)
+      admitted = true
       const client = await this.acquire(deadline)
+      acquired = true
+      this.metrics?.acquired(slot, performance.now() - start)
       let discard = false
       const lost = () => {
         discard = true
@@ -98,7 +109,9 @@ export class Database {
         client.release(discard)
       }
     } finally {
-      gate.leave()
+      if (acquired) this.metrics?.released(slot)
+      else this.metrics?.missed(slot, performance.now() >= deadline - 1)
+      if (admitted) gate.leave()
     }
   }
 
@@ -145,6 +158,17 @@ export class Database {
       }
       return result
     })
+  }
+
+  // Never queue monitoring ahead of a waiting timer or open a connection for a scrape.
+  async snapshot(owner: 'ordering' | 'inventory' | 'payment') {
+    if (!this.slots.timer.available || !this.pool.idleCount) return
+    return this.transaction(async client => {
+      await client.query("SET LOCAL statement_timeout = '100ms'")
+      const result = await client.query<Record<string, string>>(
+        `SELECT * FROM ${owner}.transport_metrics CROSS JOIN ${owner}.domain_metrics`)
+      return result.rows[0]
+    }, 'monitor')
   }
 
   close() { return this.pool.end() }

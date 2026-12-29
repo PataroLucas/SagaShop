@@ -6,6 +6,8 @@ import {
   decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
 } from '@shop/contracts'
 import { workers, type Jobs } from './workers.js'
+import { Metrics } from './metrics.js'
+import { serveMetrics } from './scrape.js'
 import { collector } from './collector.js'
 import { Traces, type Span } from './traces.js'
 import { Database } from './database.js'
@@ -57,7 +59,8 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   const tls = { ca: file('ca.crt'), cert: file('server.crt'), key: file('server.key') }
   const password = file('db').toString().trim()
   if (!/^[a-f0-9]{64}$/.test(password)) throw Error('Invalid database credential')
-  const db = new Database(service, tls.ca, password, () => log('database', 'connection_error'))
+  const traces = process.env.SHOP_TELEMETRY === '1' ? new Traces(service, collector(tls)) : undefined
+  const db = new Database(service, tls.ca, password, () => log('database', 'connection_error'), traces && new Metrics())
   const peer = peers(service, tls)
   const app = Fastify({
     https: { ...tls, requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
@@ -67,8 +70,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   })
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
-  const traces = process.env.SHOP_TELEMETRY === '1' ? new Traces(service, collector(tls)) : undefined
-  const requiredVersion = traces ? { ordering: 6, inventory: 5, payment: 4 }[service] : migration
+  const requiredVersion = traces ? { ordering: 7, inventory: 6, payment: 5 }[service] : migration
   const exporter = traces && setInterval(() => { void traces.flush() }, 200).unref()
   const spans = new WeakMap<object, Span>()
   app.addHook('onRequest', (req, reply, done) => {
@@ -88,6 +90,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     const span = spans.get(req)
     const outcome = reply.statusCode
     span?.end(outcome, outcome >= 400)
+    db.metrics?.http(req.method, req.routeOptions.url ?? 'unknown', outcome, reply.elapsedTime)
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: outcome >= 500 ? 'error' : 'info',
       service, operation: req.routeOptions.url ?? 'unknown', outcome, durationMs: reply.elapsedTime,
       requestId: req.id, traceId: span?.traceId ?? req.id }) + '\n')
@@ -114,6 +117,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   }
   app.get('/ready', readiness)
   if (jobs) await readiness()
+  const stopMetrics = traces && await serveMetrics(service, db, traces, tls)
   const background = jobs && workers(db, service, jobs, traces)
   if (background) app.get('/workers/ready', async () => {
     if (!background.ready()) throw new Failure('retry_later')
@@ -178,7 +182,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     if (draining) return
     draining = true
     setTimeout(() => process.exit(1), 15000).unref()
-    await Promise.all([app.close(), background?.close()])
+    await Promise.all([app.close(), background?.close(), stopMetrics?.()])
     peer.close()
     clearInterval(exporter)
     await traces?.close()

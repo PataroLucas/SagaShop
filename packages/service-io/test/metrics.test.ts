@@ -1,0 +1,45 @@
+import { expect, it } from 'vitest'
+import { Metrics } from '../src/metrics.js'
+
+it('limits labels to registered routes, classes and delivery outcomes', () => {
+  const metrics = new Metrics()
+  metrics.http('POST', '/v1/orders', 202, 25)
+  for (let i = 0; i < 900; i++) metrics.http('GET', '/v1/orders/CANARY-' + i, 404, 15)
+  metrics.http('GET', '/v1/orders/:id', 503, 40)
+  metrics.waiting('handler')
+  metrics.acquired('handler', 32)
+  metrics.released('handler')
+  metrics.waiting('relay')
+  metrics.missed('relay', true)
+  metrics.event('redelivered')
+  const payload = metrics.render()
+  expect(payload).not.toContain('CANARY')
+  expect(payload).toContain('shop_http_requests_total{route="unknown",status="4xx"} 900')
+  expect(payload).toContain('shop_http_requests_total{route="GET /v1/orders/:id",status="5xx"} 1')
+  expect(payload).toContain('shop_http_duration_seconds_bucket{route="POST /v1/orders",le="0.025"} 1')
+  expect(payload).toContain('shop_pool_wait_seconds_bucket{slot="handler",le="0.05"} 1')
+  expect(payload).toContain('shop_pool_timeouts_total{slot="relay"} 1')
+  expect(payload).toContain('shop_pool_active{slot="handler"} 0')
+  expect(payload).toContain('shop_deliveries_total{outcome="redelivered"} 1')
+})
+
+it('counts busy time separately for each worker and omits unknown queue depth', () => {
+  const metrics = new Metrics()
+  metrics.queue(12)
+  metrics.busy('consumer', 1250)
+  metrics.busy('consumer', 250)
+  metrics.busy('relay', 10)
+  expect(metrics.render()).toContain('shop_queue_ready 12')
+  metrics.queue()
+  expect(metrics.render()).not.toContain('shop_queue_ready')
+  expect(metrics.render()).toContain('shop_worker_busy_seconds_total{worker="consumer"} 1.5')
+  expect(metrics.render()).toContain('shop_worker_busy_seconds_total{worker="relay"} 0.01')
+})
+
+it('includes timeout and capacity failures but excludes health checks and expected rejections from errors', () => {
+  const metrics = new Metrics()
+  metrics.http('GET', '/ready', 503, 5)
+  for (const status of [200, 403, 408, 409, 429, 503]) metrics.http('GET', '/v1/cart', status, 5)
+  expect(metrics.render()).toContain('shop_http_completed_total 6')
+  expect(metrics.render()).toContain('shop_http_unexpected_total 3')
+})

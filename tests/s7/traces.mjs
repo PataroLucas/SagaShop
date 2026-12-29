@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { after, before, test } from 'node:test'
+import { scrape } from './scrape.mjs'
 import { call, buyer } from '../s3/support.mjs'
-import { cancel, get, place, prepare } from '../s5/buyer.mjs'
+import { buy, cancel, get, place, prepare } from '../s5/buyer.mjs'
 import { barrier, drained, ready, signal, stock, until } from '../s6/support.mjs'
 
+let stalled = false
 const spans = []
 const file = name => readFileSync('/run/shop/' + name)
 const collector = createServer({ ca: file('ca.crt'), cert: file('collector.crt'), key: file('collector.key'),
@@ -14,6 +16,7 @@ const collector = createServer({ ca: file('ca.crt'), cert: file('collector.crt')
   assert.equal(req.headers['content-type'], 'application/json')
   const chunks = []
   for await (const chunk of req) chunks.push(chunk)
+  if (stalled) return
   const batch = JSON.parse(Buffer.concat(chunks))
   for (const group of batch.resourceSpans) {
     const service = group.resource.attributes.find(a => a.key === 'service.name').value.stringValue
@@ -72,6 +75,7 @@ test('a committed checkout survives an offline relay and restart with its trace 
   await barrier('disconnected')
   const order = await place(checkout)
   assert.ok(order)
+  await until('durable backlog visible', async () => (await scrape('ordering')).body.includes('shop_outbox_pending 1\n'))
   signal('accepted')
   await barrier('reconnected', 35000)
   await ready()
@@ -91,4 +95,36 @@ test('a committed checkout survives an offline relay and restart with its trace 
     walk(reversal, ['ReversePayment', 'PaymentReversed']))
   const all = JSON.stringify(spans)
   for (const secret of ['CANARYSKU', checkout.token.slice(7), checkout.key, checkout.quoteId]) assert.ok(!all.includes(secret))
+})
+
+test('only the metrics identity can inspect bounded labels and service-owned gauges', async () => {
+  assert.equal((await scrape('ordering', 'proxy')).status, 403)
+  for (const service of ['ordering', 'inventory', 'payment']) {
+    await until('fresh quiescent snapshot', async () => {
+      const { status, body } = await scrape(service)
+      assert.equal(status, 200)
+      assert.doesNotMatch(body, /CANARY|[a-f0-9]{8}-[a-f0-9]{4}-/)
+      return ['shop_snapshot_up 1', 'shop_outbox_pending 0', 'shop_invariant_mismatches 0',
+        'shop_queue_ready 0', 'shop_worker_busy_seconds_total{worker="consumer"} ',
+        'shop_worker_busy_seconds_total{worker="relay"} ', 'shop_loop_p99_seconds ', 'shop_pool_wait_seconds_bucket{slot="handler"',
+        'shop_deliveries_total{outcome="processed"}', 'shop_trace_dropped_total '].every(s => body.includes(s))
+    }, 8000)
+  }
+  const { body } = await scrape('ordering')
+  assert.ok(body.includes('shop_http_requests_total{route="POST /v1/orders",status="2xx"}'))
+  assert.ok(body.includes('shop_compensating 0'))
+})
+
+test('a stalled collector drops spans while checkout and cancellation still finish', async () => {
+  const drops = async () => Number((await scrape('ordering')).body.match(/shop_trace_dropped_total (\d+)/)[1])
+  const before = await drops()
+  stalled = true
+  const order = await buy('CANARYSKU')
+  await until('order confirmed during export timeout', async () => (await get(order)).body.status === 'CONFIRMED')
+  await until('counted export loss', async () => await drops() > before, 5000)
+  assert.equal((await cancel(order)).status, 202)
+  await until('cancelled during export timeout', async () => (await get(order)).body.status === 'CANCELLED' && await drained())
+  stalled = false
+  const probe = await call('ordering', '/missing')
+  await until('new spans after recovery', () => spans.some(s => s.traceId === probe.body.traceId), 5000)
 })

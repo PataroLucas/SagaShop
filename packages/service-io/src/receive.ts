@@ -93,7 +93,7 @@ export function receive(owner: Owner, handle: Handler, options: Options = {}): C
         }
         await clear(client, message.messageId)
         return 'processed'
-      }, 'handler'))
+      }, 'handler'), () => db.metrics?.event('local_retry'))
     } catch (error) {
       return failed(db, message, digest, error)
     }

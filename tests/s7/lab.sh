@@ -1,13 +1,18 @@
 apply_migration ordering 006 packages/service-io/migrations/002-tracing.sql
 apply_migration inventory 005 packages/service-io/migrations/002-tracing.sql
 apply_migration payment 004 packages/service-io/migrations/002-tracing.sql
+apply_migration ordering 007 packages/service-io/migrations/003-metrics.sql
+apply_migration inventory 006 packages/service-io/migrations/003-metrics.sql
+apply_migration payment 005 packages/service-io/migrations/003-metrics.sql
 files+=(-f tests/s7/compose.yaml)
 (
   cd "$LAB_DIR"
-  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=collector \
-    -keyout checks/collector.key -out collector.csr 2>/dev/null
-  openssl x509 -req -in collector.csr -CA ca.crt -CAkey ca.key -days 1 -out checks/collector.crt \
-    -extfile <(echo 'subjectAltName=DNS:collector') 2>/dev/null
+  for name in collector prometheus; do
+    openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$name" \
+      -keyout "checks/$name.key" -out "$name.csr" 2>/dev/null
+    openssl x509 -req -in "$name.csr" -CA ca.crt -CAkey ca.key -days 1 -out "checks/$name.crt" \
+      -extfile <(echo "subjectAltName=DNS:$name") 2>/dev/null
+  done
 )
 start_workers
 lab run --rm --use-aliases --no-deps checks node --test --test-timeout=40000 tests/s7/traces.mjs &

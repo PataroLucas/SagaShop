@@ -6,7 +6,7 @@ export class RolledBack extends Failure {
   constructor(cause?: unknown) { super('retry_later', { cause }) }
 }
 
-export async function retryDelivery<T>(attempt: () => Promise<T>): Promise<T> {
+export async function retryDelivery<T>(attempt: () => Promise<T>, onRetry?: () => void): Promise<T> {
   const deadline = performance.now() + 200
   for (let retries = 0; ; retries++) {
     try {
@@ -16,6 +16,7 @@ export async function retryDelivery<T>(attempt: () => Promise<T>): Promise<T> {
       if (!(error instanceof RolledBack) || retries >= 2 || performance.now() + wait >= deadline) throw error
       await delay(wait)
       if (performance.now() >= deadline) throw error
+      onRetry?.()
     }
   }
 }

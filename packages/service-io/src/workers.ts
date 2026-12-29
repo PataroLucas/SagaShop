@@ -68,18 +68,28 @@ export function workers(db: Database, owner: Owner, jobs: Jobs, traces?: Traces)
     const { consumerTag } = await channel.consume(owner + '.in', message => {
       if (!message) return fail()
       if (signal.aborted || paused()) return
+      if (message.fields.redelivered) db.metrics?.event('redelivered')
+      const start = performance.now()
       const span = traces?.start('receive', 'consumer', message.properties.headers?.traceparent)
       const processDelivery = () => consume(db, { queue: owner + '.in', exchange: message.fields.exchange,
         routingKey: message.fields.routingKey, body: message.content })
       const task = (span ? span.run(processDelivery) : processDelivery())
         .then(outcome => {
+          if (outcome === 'quarantined' || outcome === 'processed' || outcome === 'duplicate') db.metrics?.event(outcome)
           if (outcome === 'quarantined') log('consumer', outcome)
           channel.ack(message)
           span?.end(outcome, outcome === 'quarantined')
           retry.reset()
         })
-        .catch(() => { span?.end('retry', true); fail() })
-        .finally(() => pending.delete(task))
+        .catch(() => {
+          db.metrics?.event('handler_retry')
+          span?.end('retry', true)
+          fail()
+        })
+        .finally(() => {
+          db.metrics?.busy('consumer', performance.now() - start)
+          pending.delete(task)
+        })
       pending.add(task)
     }, { noAck: false })
     return consumerTag
@@ -104,20 +114,35 @@ export function workers(db: Database, owner: Owner, jobs: Jobs, traces?: Traces)
         const channel = await model.createConfirmChannel()
         channel.on('error', fail).on('close', fail)
         await channel.checkExchange(owner + '.out')
-        await channel.checkQueue(owner + '.in')
+        const queue = await channel.checkQueue(owner + '.in')
         if (signal.aborted) break
         if (failed) throw Error('Messaging unavailable')
         if (consume) {
           const tag = await intake(channel, consume, fail, () => failed, retry)
           consuming = true
+          db.metrics?.queue(queue.messageCount)
+          let sampling = false
+          const timer = db.metrics && setInterval(() => {
+            if (sampling) return
+            sampling = true
+            channel.checkQueue(owner + '.in').then(depth => {
+              if (!failed && !signal.aborted) db.metrics?.queue(depth.messageCount)
+            }).catch(() => db.metrics?.queue()).finally(() => { sampling = false })
+          }, 2000).unref()
           await closed.promise
+          clearInterval(timer)
           if (!failed) await channel.cancel(tag)
           await Promise.all(pending)
         } else {
           publishing = true
           const send = publisher(channel, owner)
           while (!signal.aborted && !failed) {
+            const start = performance.now()
             const result = await relayOne(db, owner, send, traces)
+            if (result !== 'idle') {
+              db.metrics?.busy('relay', performance.now() - start)
+              db.metrics?.event(result)
+            }
             if (result === 'nack') throw Error('Publication rejected')
             if (result !== 'confirmed' && result !== 'idle') log('relay', result)
             if (result === 'idle') await pause(100)
@@ -128,11 +153,14 @@ export function workers(db: Database, owner: Owner, jobs: Jobs, traces?: Traces)
         fail()
       } finally {
         signal.removeEventListener('abort', wake)
-        if (consume) consuming = false
-        else publishing = false
+        if (consume) {
+          consuming = false
+          db.metrics?.queue()
+        } else publishing = false
         if (model) await model.close().catch(() => log('broker', 'close_failed'))
       }
       if (signal.aborted) break
+      db.metrics?.event(consume ? 'consumer_retry' : 'relay_retry')
       log(consume ? 'consumer' : 'relay', 'retry')
       await pause(retry.next())
     }
