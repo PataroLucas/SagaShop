@@ -3,11 +3,11 @@
 Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
 OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
 
-**2B routes** · Exposed six B3–B5 operations, added bounded Inventory and Ordering upstreams and closed their agents on shutdown. The Ordering entry point remains unchanged.
+**2B** · Verified all nine S2 check groups against the expanded proxy in `shop-s2-test-a1dc789ec6`, including Identity races, Catalog, HTTPS, limits, redaction and cross-service correlation.
 
-`pnpm check` passed (186 tests, lint, strict types and nine builds). An isolated HTTPS check against the built proxy changed the six protected paths from 404 to 401 without a bearer. All five order and notification paths still returned 404.
+An offline install lacked cached registry metadata. A clean `pnpm install --frozen-lockfile` and `pnpm test:s2` passed. The disposable copy, containers, networks and database volume were removed.
 
-**Next action** · Run `pnpm test:s2` in a disposable clean copy to keep the original labs intact.
+**Next action** · 3A · Provision the joint shopping profile, credentials, migration checksums and health checks.
 
 ## Resume on another PC
 
