@@ -1,0 +1,22 @@
+apiVersion: 1
+datasources:
+  - name: Checkout metrics
+    uid: shop-prom
+    type: prometheus
+    url: https://prometheus:9090
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData: { timeInterval: 2s, tlsAuth: true, tlsAuthWithCACert: true }
+    secureJsonData: &client
+      tlsCACert: $SHOP_CA
+      tlsClientCert: $SHOP_CERT
+      tlsClientKey: $SHOP_KEY
+  - name: Checkout traces
+    uid: shop-traces
+    type: jaeger
+    url: https://jaeger:16686
+    access: proxy
+    editable: false
+    jsonData: { tlsAuth: true, tlsAuthWithCACert: true }
+    secureJsonData: *client

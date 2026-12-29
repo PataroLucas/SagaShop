@@ -1,0 +1,36 @@
+extensions:
+  jaeger_storage:
+    backends:
+      ephemeral:
+        memory:
+          max_traces: 5000
+  jaeger_query:
+    enable_tracing: false
+    grpc:
+      endpoint: 127.0.0.1:16685
+    storage:
+      traces: ephemeral
+    http:
+      endpoint: 0.0.0.0:16686
+      tls:
+        cert_file: /run/shop/jaeger.crt
+        key_file: /run/shop/jaeger.key
+        client_ca_file: /run/shop/reader.crt
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        tls:
+          cert_file: /run/shop/jaeger.crt
+          key_file: /run/shop/jaeger.key
+          client_ca_file: /run/shop/writer.crt
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: ephemeral
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]

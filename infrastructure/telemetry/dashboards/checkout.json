@@ -1,0 +1,283 @@
+{
+  "uid": "shop-checkout",
+  "title": "SagaShop · Private checkout",
+  "tags": [
+    "checkout"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "HTTP requests",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 0, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "reqps", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "rate(shop_http_completed_total[1m])", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Unexpected HTTP errors · 5 min",
+      "type": "timeseries",
+      "description": "408, 429 and server errors divided by completed non-probe requests. Alert above 1%.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 0, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "rate(shop_http_unexpected_total[5m]) / rate(shop_http_completed_total[5m])", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP duration · p95",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 0, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (service, le) (rate(shop_http_duration_seconds_bucket[1m])))", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Worker utilization",
+      "type": "timeseries",
+      "description": "One relay per service. Delivery time is divided by eight prefetch slots.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 7, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "rate(shop_worker_busy_seconds_total{worker=\"relay\"}[1m])", "legendFormat": "{{service}} relay", "range": true},
+        {"refId": "B", "expr": "rate(shop_worker_busy_seconds_total{worker=\"consumer\"}[1m]) / 8", "legendFormat": "{{service}} delivery", "range": true}
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Pool and admission wait · p95",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 7, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, rate(shop_pool_wait_seconds_bucket[1m]))", "legendFormat": "{{service}} {{slot}}", "range": true}
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Event loop delay · p99",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 7, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_loop_p99_seconds", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Ready messages",
+      "type": "timeseries",
+      "description": "Excludes unacknowledged deliveries. Missing depth indicates unavailable sampling.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 14, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_queue_ready", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Retries and redeliveries · 1 min",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 14, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "increase(shop_deliveries_total{outcome=~\".*_retry|redelivered|nack\"}[1m])", "legendFormat": "{{service}} {{outcome}}", "range": true}
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Routing returns and parks",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 14, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "increase(shop_deliveries_total{outcome=\"returned\"}[1m])", "legendFormat": "{{service}} returns / min", "range": true},
+        {"refId": "B", "expr": "shop_outbox_parked", "legendFormat": "{{service}} parked", "range": true}
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Unresolved quarantine",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 21, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_quarantine", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Oldest unsent message",
+      "type": "timeseries",
+      "description": "Includes parked work and excludes audited retirements. Alert above 30 seconds.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 21, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_outbox_oldest_seconds", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Pending publications",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 21, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_outbox_pending", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Oldest active saga",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 28, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_saga_oldest_seconds", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 14,
+      "title": "Compensation age",
+      "type": "timeseries",
+      "description": "Alert at 90 seconds of unresolved compensation.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 28, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_compensation_oldest_seconds", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 15,
+      "title": "Compensations and expirations",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 28, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_compensating", "legendFormat": "Compensating", "range": true},
+        {"refId": "B", "expr": "increase(shop_expirations_total[1m])", "legendFormat": "Expired / min", "range": true},
+        {"refId": "C", "expr": "shop_overdue_holds", "legendFormat": "Overdue holds", "range": true}
+      ]
+    },
+    {
+      "id": 16,
+      "title": "Stock, saga and ledger mismatches",
+      "type": "timeseries",
+      "description": "Owner-local checks. Missing samples are unknown. Confirm cross-service consistency after drain.",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 35, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_invariant_mismatches", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 17,
+      "title": "Export losses and backlog",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 35, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "increase(shop_trace_dropped_total[1m])", "legendFormat": "{{service}} lost / min", "range": true},
+        {"refId": "B", "expr": "shop_trace_queued", "legendFormat": "{{service}} queued", "range": true}
+      ]
+    },
+    {
+      "id": 18,
+      "title": "Heap used",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 35, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "bytes", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "shop_heap_bytes", "legendFormat": "{{service}}", "range": true}
+      ]
+    },
+    {
+      "id": 19,
+      "title": "Pool timeouts and rejections · 1 min",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 0, "y": 42, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "increase(shop_pool_timeouts_total[1m])", "legendFormat": "{{service}} {{slot}} timeout", "range": true},
+        {"refId": "B", "expr": "increase(shop_pool_rejections_total[1m])", "legendFormat": "{{service}} {{slot}} rejected", "range": true}
+      ]
+    },
+    {
+      "id": 20,
+      "title": "Scrapes and snapshots",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 8, "y": 42, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "up{job=\"checkout\"}", "legendFormat": "{{service}} scrape", "range": true},
+        {"refId": "B", "expr": "shop_snapshot_up", "legendFormat": "{{service}} snapshot", "range": true}
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Firing alerts",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "shop-prom"},
+      "gridPos": {"x": 16, "y": 42, "w": 8, "h": 7},
+      "fieldConfig": {"defaults": {"unit": "short", "min": 0, "custom": {"lineWidth": 2, "fillOpacity": 9, "showPoints": "never"}}, "overrides": []},
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"refId": "A", "expr": "ALERTS{alertstate=\"firing\"}", "legendFormat": "{{service}} {{alertname}}", "range": true}
+      ]
+    }
+  ]
+}

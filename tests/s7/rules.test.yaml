@@ -1,0 +1,53 @@
+rule_files: [/etc/shop/rules.yaml]
+evaluation_interval: 1m
+tests:
+  - name: Age and compensation boundaries and recovery
+    interval: 1m
+    input_series:
+      - series: 'shop_outbox_oldest_seconds{service="ordering"}'
+        values: '0 30 31 0'
+      - series: 'shop_compensation_oldest_seconds{service="ordering"}'
+        values: '0 89 90 0'
+    alert_rule_test:
+      - { eval_time: 1m, alertname: OutboxDelayed, exp_alerts: [] }
+      - { eval_time: 1m, alertname: CompensationOverdue, exp_alerts: [] }
+      - eval_time: 2m
+        alertname: OutboxDelayed
+        exp_alerts: &ordering
+          - exp_labels: { service: ordering }
+      - { eval_time: 2m, alertname: CompensationOverdue, exp_alerts: *ordering }
+      - { eval_time: 3m, alertname: OutboxDelayed, exp_alerts: [] }
+      - { eval_time: 3m, alertname: CompensationOverdue, exp_alerts: [] }
+  - name: Errors above one percent over five minutes and the first routing return
+    interval: 1m
+    input_series:
+      - series: 'shop_http_completed_total{service="ordering"}'
+        values: '0+100x6'
+      - series: 'shop_http_unexpected_total{service="ordering"}'
+        values: '0+1x5 7'
+      - series: 'shop_deliveries_total{service="ordering",outcome="returned"}'
+        values: '0 1 1 1 1 1 1'
+    alert_rule_test:
+      - { eval_time: 5m, alertname: UnexpectedHttpErrors, exp_alerts: [] }
+      - { eval_time: 6m, alertname: UnexpectedHttpErrors, exp_alerts: *ordering }
+      - { eval_time: 1m, alertname: UnroutableMessage, exp_alerts: *ordering }
+      - { eval_time: 6m, alertname: UnroutableMessage, exp_alerts: [] }
+  - name: No tolerance for durable anomalies or stale snapshots
+    interval: 1m
+    input_series:
+      - series: 'shop_invariant_mismatches{service="ordering"}'
+        values: '0 1'
+      - series: 'shop_quarantine{service="ordering"}'
+        values: '0 1'
+      - series: 'shop_outbox_parked{service="ordering"}'
+        values: '0 1'
+      - series: 'shop_snapshot_up{service="ordering"}'
+        values: '1 0'
+      - series: 'shop_trace_dropped_total{service="ordering"}'
+        values: '0 1'
+    alert_rule_test:
+      - { eval_time: 1m, alertname: InvariantMismatch, exp_alerts: *ordering }
+      - { eval_time: 1m, alertname: UnresolvedQuarantine, exp_alerts: *ordering }
+      - { eval_time: 1m, alertname: OutboxParked, exp_alerts: *ordering }
+      - { eval_time: 1m, alertname: SnapshotUnavailable, exp_alerts: *ordering }
+      - { eval_time: 1m, alertname: TraceExportLoss, exp_alerts: *ordering }

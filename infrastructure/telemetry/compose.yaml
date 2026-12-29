@@ -1,0 +1,74 @@
+# Optional overlay for the private checkout lab. All paths use tests/s3 as the Compose base.
+x-observer: &observer
+  profiles: [telemetry]
+  user: "${LAB_USER}"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  cpus: 0.5
+  logging:
+    driver: local
+    options: { max-size: 5m, max-file: "2" }
+
+services:
+  collector:
+    <<: *observer
+    image: otel/opentelemetry-collector@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83
+    mem_limit: 192m
+    command: [--config=/etc/shop/collector.yaml]
+    volumes:
+      - ../../infrastructure/telemetry/collector.yaml:/etc/shop/collector.yaml:ro
+      - ${LAB_DIR}/collector:/run/shop:ro
+  jaeger:
+    <<: *observer
+    image: jaegertracing/jaeger@sha256:46a886260e04002d8f45e213fc39063fa11a50446048fdaa64786fc0840cb9f8
+    mem_limit: 384m
+    environment: { GOMEMLIMIT: 280MiB }
+    command: [--config=/etc/shop/jaeger.yaml]
+    volumes:
+      - ${LAB_DIR}/jaeger:/run/shop:ro
+      - ../../infrastructure/telemetry/jaeger.yaml:/etc/shop/jaeger.yaml:ro
+  prometheus:
+    <<: *observer
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    mem_limit: 384m
+    tmpfs: [/tmp:size=32m]
+    command: [--config.file=/etc/shop/prometheus.yaml, --web.config.file=/etc/shop/web.yaml, --storage.tsdb.path=/prometheus,
+              --storage.tsdb.retention.time=6h, --storage.tsdb.retention.size=128MB]
+    volumes:
+      - ../../infrastructure/telemetry/web.yaml:/etc/shop/web.yaml:ro
+      - ../../infrastructure/telemetry/prometheus.yaml:/etc/shop/prometheus.yaml:ro
+      - ../../infrastructure/telemetry/rules.yaml:/etc/shop/rules.yaml:ro
+      - ${LAB_DIR}/prometheus:/run/shop:ro
+      - ${LAB_DIR}/samples:/prometheus
+  grafana:
+    <<: *observer
+    image: grafana/grafana@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    mem_limit: 640m
+    tmpfs: [/tmp]
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        export SHOP_CA="$$(cat /run/shop/ca.crt)"
+        export SHOP_CERT="$$(cat /run/shop/client.crt)"
+        export SHOP_KEY="$$(cat /run/shop/client.key)"
+        exec /run.sh
+    environment:
+      GF_SERVER_PROTOCOL: https
+      GF_DATABASE_WAL: "true"
+      GF_SERVER_CERT_FILE: /run/shop/grafana.crt
+      GF_SERVER_CERT_KEY: /run/shop/grafana.key
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/shop/grafana-password
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+    volumes:
+      - ../../infrastructure/telemetry/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../../infrastructure/telemetry/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../../infrastructure/telemetry/dashboards:/etc/shop/dashboards:ro
+      - ${LAB_DIR}/grafana:/run/shop:ro
+      - ${LAB_DIR}/dashboard-data:/var/lib/grafana

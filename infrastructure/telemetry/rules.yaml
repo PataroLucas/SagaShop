@@ -1,0 +1,24 @@
+groups:
+  - name: checkout
+    rules:
+      - alert: InvariantMismatch
+        expr: shop_invariant_mismatches > 0
+      - alert: UnresolvedQuarantine
+        expr: shop_quarantine > 0
+      - alert: OutboxParked
+        expr: shop_outbox_parked > 0
+      - alert: UnroutableMessage
+        expr: |
+          sum by (service) (increase(shop_deliveries_total{outcome="returned"}[5m])) > 0
+          or sum by (service) (shop_deliveries_total{outcome="returned"} > 0
+            unless shop_deliveries_total{outcome="returned"} offset 5m)
+      - alert: OutboxDelayed
+        expr: shop_outbox_oldest_seconds > 30
+      - alert: CompensationOverdue
+        expr: shop_compensation_oldest_seconds >= 90
+      - alert: UnexpectedHttpErrors
+        expr: rate(shop_http_unexpected_total[5m]) / rate(shop_http_completed_total[5m]) > 0.01
+      - alert: SnapshotUnavailable
+        expr: shop_snapshot_up == 0 or up{job="checkout"} == 0
+      - alert: TraceExportLoss
+        expr: increase(shop_trace_dropped_total[5m]) > 0

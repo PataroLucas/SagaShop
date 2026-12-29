@@ -1,6 +1,6 @@
 # Project state
 
-2026-12-28, America/Sao_Paulo. **Phase 7 · S7 observability.** The owner authorized O1 with tests and separate local commits. Simulated payments only. Keep S2 outside the lab and public checkout closed.
+2026-12-28, America/Sao_Paulo. **Phase 7 · S7 observability.** O1 is implemented in the private checkout lab and awaits independent review. Simulated payments only. Keep S2 outside the lab and public checkout closed.
 
 | Control | Value |
 | --- | --- |
@@ -12,7 +12,7 @@
 | independent_review_completed | true · P2-RECHECK passed at design level on 2026-12-27 |
 | implementation_authorized | true · S1 and S2 approved on 2026-12-27 · S3, internal S4, S5, S6 and S7 approved on 2026-12-28 |
 | current_sprint | S7 |
-| S7 | [O1](docs/reviews/s7.md) IN_PROGRESS · trace continuity, private metrics and stalled export verified |
+| S7 | [O1](docs/reviews/s7.md) IMPLEMENTED_PENDING_REVIEW · private trace continuity, metrics, dashboard and alerts verified · S7-REV UNVERIFIED |
 | S6 | [R1](docs/reviews/s6.md) IMPLEMENTED_PENDING_REVIEW · private recovery, repair and restore verified locally · S6-REV UNVERIFIED |
 | S5 | IMPLEMENTED_PENDING_REVIEW · [C3 and C4 in the private lab](docs/reviews/s5.md) · S5-REV UNVERIFIED |
 | S4 | IMPLEMENTED_PENDING_REVIEW · [C1, C2 and internal message delivery](docs/reviews/s4.md) · S4-REV UNVERIFIED |
@@ -24,7 +24,7 @@
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
 | F3 | IMPLEMENTED_PENDING_REVIEW · [v1 contract evidence](docs/reviews/s1.md#f3--wire-contracts) · [I1 internally verified](docs/reviews/s1.md#i1-correction) |
 | F4 | IMPLEMENTED_PENDING_REVIEW · [Ordering health evidence](docs/reviews/s1.md#f4--ordering-health) · [I2 internally verified](docs/reviews/s1.md#i2-correction) |
-| application_validation | Isolated S1 through S6 checks on Docker. N4 passed in the private checkout lab. Real S2 registration through checkout and sustained operational targets remain UNVERIFIED. |
+| application_validation | Isolated S1 through S7 checks on Docker. N4 passed in the private checkout lab. Real S2 registration through checkout and sustained operational targets remain UNVERIFIED. |
 
 ## Evidence and open work
 
@@ -41,7 +41,8 @@
 - [S4 verification](docs/reviews/s4.md) covers durable acceptance, key replay, a bounded backlog, all-or-none holds, expiry, commit, undo and private AMQPS delivery. The standalone S4 lab uses a test reply consumer.
 - [S5 verification](docs/reviews/s5.md) covers simulated Payment, Ordering orchestration, decline, deadlines, both compensation results, cancellation, history and notifications. The owner explicitly kept S2 out of scope and public checkout closed. Only the private lab uses these routes.
 - [S6 verification](docs/reviews/s6.md) passed 18 private recovery checks, 75 S3–S5 regression checks and 166 unit tests. In the final run, recovery took 15.537 s after a 20 s broker interruption and 25.910 s after a five-minute interruption. The three checkout databases and an empty broker were restored offline. No public cutover or S2 changes were performed.
+- [S7 verification](docs/reviews/s7.md) passed four protocol and four stack exercises, 171 unit tests and 90 earlier private checks. Grafana queried 21 panels and found a delayed order across Ordering, Inventory and simulated Payment. Loss, late delivery and two local inconsistencies triggered alerts. The optional lab publishes no host ports.
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S6 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. Complete O1 in the private lab. S8 requires a separate decision.
+Obtain independent implementation reviews for S1 through S7 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. S8 (H1) requires separate authorization.

@@ -1,0 +1,30 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        tls:
+          cert_file: /run/shop/collector.crt
+          key_file: /run/shop/collector.key
+          client_ca_file: /run/shop/senders.crt
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+exporters:
+  otlp_http:
+    endpoint: https://jaeger:4318
+    tls:
+      ca_file: /run/shop/ca.crt
+      cert_file: /run/shop/client.crt
+      key_file: /run/shop/client.key
+    timeout: 2s
+    sending_queue: { queue_size: 32, num_consumers: 2 }
+    retry_on_failure: { initial_interval: 1s, max_interval: 2s, max_elapsed_time: 8s }
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [otlp_http]

@@ -61,7 +61,8 @@ P2-VAL is complete. Gate 2 approved F1–F4 and the owner later authorized [S2](
 | S5-REV / S5 | C3, C4 | Critical · independent reviewer | Payment effects, evidence, clocks, authorization, timers and transport | Independent verdict **UNVERIFIED** · required before merge |
 | R1 / S6 | C4 | Critical · reliability O | retry, repair and recovery suite | Recovery within N4, no silent loss, T13–T17/T20 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s6.md) in the private lab |
 | S6-REV / S6 | R1 | Critical · independent reviewer | Rollback classification, ACK races, repair privileges, replay and restore evidence | [Independent verdict](docs/reviews/s6.md#verification-and-review-scope) **UNVERIFIED** · required before merge |
-| O1 / S7 | R1 | Medium · operations N | telemetry profile and dashboards | Trace continuity, redaction and bounded exporter, T15/T18 · [IN_PROGRESS](docs/reviews/s7.md) · trace continuity, private metrics and stalled export verified |
+| O1 / S7 | R1 | Medium · operations N | telemetry profile and dashboards | Trace continuity, redaction and bounded exporter, T15/T18 · [IMPLEMENTED_PENDING_REVIEW](docs/reviews/s7.md) · private dashboard and alert checks passed |
+| S7-REV / S7 | O1 | Independent reviewer | Trace privacy, exported signals, migration privileges, store isolation and failure behavior | [Independent verdict](docs/reviews/s7.md#verification-and-review-scope) **UNVERIFIED** |
 | H1 / S8 | R1 | Critical · security A | hardening and security suite | Negative matrix, key rotation, audit, T01–T02/T13/T19 |
 | Q1 / S9 | O1, H1 | High · QA H + performance N | tests, measurement reports | T01–T20, N1–N8 evidence and disposition |
 | W1 / S10a | Q1 | Low · writer D | user guide and ADR results | Reproduce from clean clone, T19–T20 |

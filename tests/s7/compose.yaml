@@ -6,8 +6,5 @@ services:
   payment:
     environment: { SHOP_TELEMETRY: '1' }
   checks:
-    networks:
-      default:
-        aliases: [collector]
     volumes:
       - ../../tests/s7:/work/tests/s7:ro
