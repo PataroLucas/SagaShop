@@ -106,6 +106,16 @@ lab up -d inventory ordering
 lab run --rm --use-aliases --no-deps checks
 if [[ "$suite" != s3 ]]; then exit 0; fi
 
+for service in ordering inventory; do
+  lab exec -T "$service" node --input-type=module -e '
+    import assert from "node:assert/strict"
+    for (const [path, status] of [["/live", 200], ["/ready", 200], ["/workers/ready", 503], ["/v1/cart", 404]]) {
+      const response = await fetch("http://127.0.0.1:8080" + path, { signal: AbortSignal.timeout(3000) })
+      assert.equal(response.status, status, path)
+    }'
+  echo "PASS $service loopback probes and no application routes"
+done
+
 # Substitute a malicious or slow stock peer without exposing test hooks in the services.
 lab stop inventory
 ADVISORY_HOST=inventory lab run --rm --use-aliases --no-deps -e FAKE_STOCK=1 checks \

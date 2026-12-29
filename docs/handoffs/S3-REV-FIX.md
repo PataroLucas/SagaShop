@@ -6,7 +6,7 @@
 - **Implementation and checkpoint pushes:** OpenAI Codex · executed model `gpt-6.3-astra` · requested effort `xhigh`. Owner confirmed pushes to `origin/fix/s3-rev-high` only.
 - **Branch:** `fix/s3-rev-high` (branched from `main` at `181b723`)
 - **Remote:** `origin` (`https://github.com/PataroLucas/SagaShop`)
-- **Status:** `IN_PROGRESS` · 1A · 1B · Check in the admission tests and run `bash tests/s3/check.sh`.
+- **Status:** `IN_PROGRESS` · 1B tests · Run `bash tests/s3/check.sh` on this checkpoint.
 
 ## Ordered stages
 
@@ -19,6 +19,7 @@
 ## Completed checkpoints
 
 - **1A** (from `f0ca85a`) · Moved service and route SAN checks, header validation, bearer checks and the 32-request limit ahead of parsing. Sanitized router failures, isolated loopback probes and restricted mTLS probes to the proxy. Readiness checks draining again after SQL. Five targeted mTLS regressions failed before the fix and passed after it. The GET body fixture now declares its length. After correcting Fastify reply typing, `pnpm check` passed with 180 tests in 16 files, strict types, lint and nine builds. Files include `packages/service-io/src/index.ts`.
+- **1B tests** (from `f190c22`) · Added five mTLS regression cases covering withheld bodies, caller restrictions, saturation and recovery, header hygiene and malformed paths. Both services now have executable loopback checks. `pnpm check` passed with 180 tests, lint, strict types and nine builds. `bash -n tests/s3/lab.sh` passed. The full S3 suite is pending. Files include `tests/s3/admission.mjs`, `tests/s3/lab.sh`, `tests/s3/suite.mjs`, `tests/s3/support.mjs`.
 
 ## Resume instructions on another computer
 

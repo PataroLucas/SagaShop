@@ -5,12 +5,12 @@ import { after, afterEach, before } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { problem } from '../../packages/contracts/dist/index.js'
+import { problem, validProblem } from '../../packages/contracts/dist/index.js'
 
 const { Pool } = createRequire(new URL('../../apps/ordering/package.json', import.meta.url))('pg')
 const file = name => readFileSync('/run/shop/' + name)
 const ca = file('ca.crt')
-const tls = name => ({ ca, cert: file(name + '.crt'), key: file(name + '.key') })
+export const tls = name => ({ ca, cert: file(name + '.crt'), key: file(name + '.key') })
 export function observer(database) {
   const pool = new Pool({
     host: 'db', ssl: { ca }, database, user: database + '_migrator',
@@ -92,7 +92,9 @@ export function call(host, path, { token, key, body, method = body ? 'POST' : 'G
         try {
           assert.equal(res.headers['cache-control'], 'no-store')
           if ([429, 503].includes(res.statusCode)) assert.ok(Number(res.headers['retry-after']) > 0)
-          resolve({ status: res.statusCode, ...(res.headers.location && { location: res.headers.location }), body: JSON.parse(Buffer.concat(chunks)) })
+          const body = JSON.parse(Buffer.concat(chunks))
+          if (res.statusCode >= 400) assert.ok(validProblem({ status: res.statusCode, headers: res.headers, body }))
+          resolve({ status: res.statusCode, ...(res.headers.location && { location: res.headers.location }), body })
         } catch (error) { reject(error) }
       })
     })
