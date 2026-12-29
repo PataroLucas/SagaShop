@@ -1,7 +1,8 @@
+import { setImmediate } from 'node:timers/promises'
 import { Pool, type PoolClient } from 'pg'
 import type { Metrics } from './metrics.js'
 import { RolledBack } from './retry.js'
-import { Failure } from './failure.js'
+import { Failure, UnknownCommit } from './failure.js'
 
 export type Connection = Pick<PoolClient, 'query'>
 type Work<T> = (client: Connection) => Promise<T>
@@ -43,12 +44,6 @@ class Slots {
   }
 }
 
-class UnknownCommit extends Failure {
-  constructor(cause: unknown) {
-    super('retry_later', { cause })
-  }
-}
-
 function transient(error: unknown) {
   if (!(error instanceof Error)) return false
   if ('code' in error && typeof error.code === 'string') {
@@ -83,12 +78,10 @@ export class Database {
     const start = performance.now()
     const deadline = start + 200
     this.metrics?.waiting(slot)
-    let admitted = false
     let acquired = false
     try {
       await gate.enter(slot)
-      admitted = true
-      const client = await this.acquire(deadline)
+      const client = await this.acquire(deadline, gate)
       acquired = true
       this.metrics?.acquired(slot, performance.now() - start)
       let discard = false
@@ -109,29 +102,47 @@ export class Database {
         client.release(discard)
       }
     } finally {
-      if (acquired) this.metrics?.released(slot)
-      else this.metrics?.missed(slot, performance.now() >= deadline - 1)
-      if (admitted) gate.leave()
+      if (acquired) {
+        gate.leave()
+        this.metrics?.released(slot)
+      } else this.metrics?.missed(slot, performance.now() >= deadline - 1)
     }
   }
 
-  private acquire(deadline: number) {
-    return new Promise<PoolClient>((resolve, reject) => {
+  // The checkout owns the permit until it hands a client to run(). Timing out
+  // the caller cannot cancel pg-pool's pending connection.
+  private async acquire(deadline: number, gate: Slots) {
+    let expired = false
+    let timer: NodeJS.Timeout | undefined
+    try {
+      // pg-pool assigns idle clients on the next tick. Let promised clients
+      // leave the idle list so a new connection cannot inherit a queue timeout.
+      while (this.pool.idleCount > 0 && this.pool.waitingCount >= this.pool.idleCount && performance.now() < deadline) {
+        await setImmediate()
+      }
       const remaining = deadline - performance.now()
-      if (remaining <= 0) return reject(new Failure('retry_later'))
-      let expired = false
-      const timer = setTimeout(() => {
-        expired = true
-        reject(new Failure('retry_later'))
-      }, remaining)
-      this.pool.connect((error, connection) => {
-        clearTimeout(timer)
-        if (expired || error || !connection || performance.now() >= deadline) {
-          connection?.release()
+      if (remaining <= 0) throw new Failure('retry_later')
+      return await new Promise<PoolClient>((resolve, reject) => {
+        timer = setTimeout(() => {
+          expired = true
           reject(new Failure('retry_later'))
-        } else resolve(connection)
+        }, remaining)
+        this.pool.connect((error, connection) => {
+          if (expired) {
+            connection?.release()
+            gate.leave()
+          } else if (error || !connection || performance.now() >= deadline) {
+            connection?.release()
+            reject(new Failure('retry_later'))
+          } else resolve(connection)
+        })
       })
-    })
+    } catch (error) {
+      if (!expired) gate.leave()
+      throw error
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   transaction<T>(work: Work<T>, slot: Slot = 'http') {
