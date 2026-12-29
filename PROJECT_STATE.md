@@ -19,7 +19,7 @@
 | S3 | IMPLEMENTED_PENDING_REVIEW · [B3–B5 isolated checks](docs/reviews/s3.md) · integration with real S2 peers and independent review UNVERIFIED |
 | technical_closeout | [F1–F4 local checks passed](docs/reviews/s1.md#technical-closeout) · IMPLEMENTED_PENDING_REVIEW |
 | S2 | IMPLEMENTED_PENDING_REVIEW · [All four S2-INT fixes verified locally](docs/reviews/s2.md#local-corrections) · independent assessment pending |
-| implementation_review | [S1-INT corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) · [S2-INT completed on Gemini Carbon (High)](docs/reviews/s2.md#s2-technical-review) · S1-REV and S2-REV (route O/N) UNVERIFIED |
+| implementation_review | [S1-INT corrections I1–I3 verified internally](docs/reviews/s1.md#s1-implementation-review) · [S1-REV passed with findings](docs/reviews/s1.md#s1-rev-independent-review) (0 Critical, 0 High, 3 Medium, 4 Low; Antigravity O-high → N-xhigh) · [S2-INT completed on Gemini Carbon (High)](docs/reviews/s2.md#s2-technical-review) · S2-REV (route O/N) UNVERIFIED |
 | F1 | IMPLEMENTED_PENDING_REVIEW · [workspace checks](docs/handoffs/S1.md#progress) · [I3 internally verified](docs/reviews/s1.md#i3-correction) |
 | F2 | IMPLEMENTED_PENDING_REVIEW · [local Docker evidence](docs/reviews/s1.md) |
 | F3 | IMPLEMENTED_PENDING_REVIEW · [v1 contract evidence](docs/reviews/s1.md#f3--wire-contracts) · [I1 internally verified](docs/reviews/s1.md#i1-correction) |
@@ -45,4 +45,4 @@
 
 ## Next action
 
-Obtain independent implementation reviews for S1 through S7 before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. S8 (H1) requires separate authorization.
+Obtain independent implementation reviews for S2 through S7 (and owner disposition on the three Medium `S1-REV` findings) before merge. Keep public checkout closed. Real proxy, Identity and Catalog interoperability remains outside the authorized scope. S8 (H1) requires separate authorization.
