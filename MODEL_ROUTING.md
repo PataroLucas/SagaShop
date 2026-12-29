@@ -20,6 +20,34 @@ On 2026-12-28 (`America/Sao_Paulo`), following completion of `S1-REV`–`S3-REV`
 
 On 2026-12-28 (`America/Sao_Paulo`), following completion of `S1-REV`–`S4-REV`, the owner explicitly authorized independent critical review [S5-REV](docs/reviews/s5.md#s5-rev-independent-review) via Antigravity on Gemini Neon (XHigh) (`N-xhigh`, requested and executed effort `xhigh`), including sharing S5 implementation files in a new thread. This authorization covers `S5-REV` only; it does not lift the OpenAI Codex `gpt-6.3-astra` xhigh pin for implementation work and does not authorize `S6-REV`, `S7-REV` or `S8`. Antigravity Gemini Neon (XHigh) (`N-xhigh`, independent of the Codex implementer) completed verification and recorded **PASS WITH FINDINGS** for S5 scope (0 Critical, 0 High, 0 Medium, 4 Low: `S5-REV-1`–`S5-REV-4`; Phase 2 Reminder #2 verified), while noting that merge remains blocked by open High findings `S3-REV-1` and `S3-REV-2` and open Medium findings including `S4-REV-1`. Independent critical reviews `S6-REV` and `S7-REV` remain pending and required before merge.
 
+### S3-RECHECK
+
+2026-12-29 · Phase 4 · S3. Requested Antigravity `gemini-4-neon` with `thought_level=xhigh`. T3 recorded `gemini-4-neon-xhigh` for the interrupted run. It returned no verdict. After the provider handoff, the owner requested continuation. The resumed runtime reported OpenAI Codex `gpt-6.3-astra` with `reasoningEffort=xhigh`. The [fresh checks](docs/reviews/s3.md#s3-recheck) count as internal because Codex implemented 1A–3B. Gemini Neon's earlier [3B checkpoint](docs/handoffs/S3-REV-FIX.md#completed-checkpoints) is separate. No additional agent or fallback was invoked. Quota group and independent verdict remain **UNVERIFIED**.
+
+The owner reported that Gemini had no remaining allowance for S3-RECHECK and only GPT capacity was available. No quota balance or reset time was independently verified. On 2026-12-29 the owner [accepted the internal GPT review](docs/reviews/s3.md#owner-decision) at `766c46b` and waived independent rechecking solely for `S3-REV-1` and `S3-REV-2`. Both are **CLOSED**. The [review rule](AGENTS.md#engineering-after-approval) remains in force for all other work.
+
+### S3 Medium review
+
+2026-12-29 · Phase 4 · S3. The owner requested GPT for [S3-REV-3 and S3-REV-4](docs/reviews/s3.md#s3-medium-review). The project profile specified OpenAI Codex `gpt-6.3-astra` at `xhigh` and the runtime reported that same model and effort. This was an internal review without delegation. It confirmed both findings at `766c46b`. The S3-RECHECK exception applies only to the two High findings.
+
+### S3 Medium corrections
+
+2026-12-29 · Phase 4 · S3. The owner requested GPT to correct [`S3-REV-4` first, then `S3-REV-3`](docs/reviews/s3.md#s3-medium-corrections). The project profile requested OpenAI Codex `gpt-6.3-astra` at `xhigh`. The runtime reported OpenAI Codex `gpt-6.3-astra` at `xhigh`. Implementation and checks ran locally without delegation or provider changes.
+
+### S3 Medium recheck
+
+2026-12-29 · Phase 4 · S3. The owner requested GPT to review the local corrections. The project profile specified OpenAI Codex `gpt-6.3-astra` at `xhigh`. The runtime reported OpenAI Codex `gpt-6.3-astra` at `xhigh`. The [recheck](docs/reviews/s3.md#s3-medium-recheck) is internal because the same model implemented the changes. No delegation or provider switch occurred.
+
+### S3-REV-3 residual correction
+
+2026-12-29 · Phase 4 · S3. The owner authorized the [remaining S3-REV-3 correction](docs/reviews/s3.md#s3-rev-3-residual-correction). The project profile requested OpenAI Codex `gpt-6.3-astra` at `xhigh`. The runtime reported OpenAI Codex `gpt-6.3-astra` at `xhigh`. Local implementation and verification used no delegation or provider change.
+
+### S3 Medium independent verification
+
+2026-12-29 · Phase 4 · S3. The owner requested Gemini for independent verification of `S3-REV-3` and `S3-REV-4`. T3 requested Antigravity `gemini-4-neon` at `thought_level=xhigh` and recorded execution on `gemini-4-neon-xhigh` (Gemini Neon XHigh). The reviewer worked in isolated copies of the candidate over `766c46b`. The [independent PASS](docs/reviews/s3.md#s3-medium-independent-verification) covers the residual pg-pool race and uncertain commits. The earlier High waiver does not apply.
+
+The owner then authorized local recording on OpenAI Codex `gpt-6.3-astra` at `reasoningEffort=xhigh`. Codex ran on that model and effort, rebuilt the workspace with `pnpm check` (193/193 tests) and committed the reviewed sources and seven regression cases as `49524a41be3147b292c64aec60cc6e8f26c2f45d`. Both Medium findings are **CLOSED** within the [verified scope](docs/reviews/s3.md#s3-medium-independent-verification). Merge requirements are unchanged.
+
 ## Planning snapshot
 
 Snapshot taken on 2026-12-27 before 21:00 America/Sao_Paulo. Planning profile `CODEX_PRIORITY_MULTI_PROVIDER`. The owner-reported reset corresponds to 2026-12-28 00:00 UTC. This is a scheduling boundary, not evidence of renewal.
