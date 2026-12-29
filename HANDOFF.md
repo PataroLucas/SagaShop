@@ -3,11 +3,11 @@
 Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
 OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
 
-**2A** · Validated and forwarded keyed requests and single contract-approved Location headers. Shared the cart error classifier and W3C parser across both adapters. The edge resets incoming traces. The joint Compose lab must set `SHOP_TRUST_PROXY_TRACE=1` for authenticated proxy hops. Private fixtures retain their existing trace boundary.
+**2B routes** · Exposed six B3–B5 operations, added bounded Inventory and Ordering upstreams and closed their agents on shutdown. The Ordering entry point remains unchanged.
 
-The isolated HTTPS probe went from five 400s to 201, 400, 400, 422 and 422 for valid, duplicate, malformed keys and quantities 0 and 100. All eight targeted tests and `pnpm check` passed (186 tests in 17 files, lint, strict types and nine builds).
+`pnpm check` passed (186 tests, lint, strict types and nine builds). An isolated HTTPS check against the built proxy changed the six protected paths from 404 to 401 without a bearer. All five order and notification paths still returned 404.
 
-**Next action** · 2B · Add the six B3–B5 proxy routes and verify that all five checkout and notification routes still give 404.
+**Next action** · Run `pnpm test:s2` in a disposable clean copy to keep the original labs intact.
 
 ## Resume on another PC
 

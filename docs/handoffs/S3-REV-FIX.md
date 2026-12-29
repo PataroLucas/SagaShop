@@ -6,7 +6,7 @@
 - **Implementation and checkpoint pushes:** OpenAI Codex · executed model `gpt-6.3-astra` · requested effort `xhigh`. Owner confirmed pushes to `origin/fix/s3-rev-high` only.
 - **Branch:** `fix/s3-rev-high` (branched from `main` at `181b723`)
 - **Remote:** `origin` (`https://github.com/PataroLucas/SagaShop`)
-- **Status:** `IN_PROGRESS` · 2A · 2B · Add the six B3–B5 proxy routes and verify that all five checkout and notification routes still give 404.
+- **Status:** `IN_PROGRESS` · 2B routes · Run `pnpm test:s2` in a disposable clean copy to keep the original labs intact.
 
 ## Ordered stages
 
@@ -22,6 +22,7 @@
 - **1B tests** (from `f190c22`) · Added five mTLS regression cases covering withheld bodies, caller restrictions, saturation and recovery, header hygiene and malformed paths. Both services now have executable loopback checks. `pnpm check` passed with 180 tests, lint, strict types and nine builds. `bash -n tests/s3/lab.sh` passed. The full S3 suite is pending. Files include `tests/s3/admission.mjs`, `tests/s3/lab.sh`, `tests/s3/suite.mjs`, `tests/s3/support.mjs`.
 - **1B** (from `20564d0`) · Verified the admission and loopback regressions with real PostgreSQL and mTLS in `shop-s3-97c441e237bbbb56`. `bash tests/s3/check.sh` passed with 171 isolated unit tests, 22 integration tests and one advisory test. Both loopback checks passed. Container, network and volume inventories matched the starting snapshot. The separate skills commit `20564d0` was already on the remote.
 - **2A** (from `039e8d0`) · Validated and forwarded keyed requests and single contract-approved Location headers. Shared the cart error classifier and W3C parser across both adapters. The edge resets incoming traces. The joint Compose lab must set `SHOP_TRUST_PROXY_TRACE=1` for authenticated proxy hops. Private fixtures retain their existing trace boundary. The isolated HTTPS probe went from five 400s to 201, 400, 400, 422 and 422 for valid, duplicate, malformed keys and quantities 0 and 100. All eight targeted tests and `pnpm check` passed (186 tests in 17 files, lint, strict types and nine builds). Files include `packages/contracts/src/index.ts`, `packages/contracts/src/validation.ts`, `packages/contracts/src/trace.ts`, `packages/runtime/src/server.ts`, `packages/runtime/src/transport.ts`, `packages/runtime/test/forward.test.ts`, `packages/service-io/src/index.ts`, `packages/service-io/src/peer.ts`, `packages/service-io/src/traces.ts`, `packages/service-io/test/traces.test.ts`.
+- **2B routes** (from `f56eb82`) · Exposed six B3–B5 operations, added bounded Inventory and Ordering upstreams and closed their agents on shutdown. The Ordering entry point remains unchanged. `pnpm check` passed (186 tests, lint, strict types and nine builds). An isolated HTTPS check against the built proxy changed the six protected paths from 404 to 401 without a bearer. All five order and notification paths still returned 404. Files include `apps/proxy/src/main.ts`.
 
 ## Resume instructions on another computer
 
