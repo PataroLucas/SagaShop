@@ -24,6 +24,17 @@ The owner pinned S1 to OpenAI Codex GPT-6.3 Astra xhigh. No model downgrade or p
 
 For each sprint closeout explain a trade-off, reproduce a failure and propose a debugging exercise. Done requires accepted scope, green applicable checks, independent critical review, documentation, evidence and an unrelated-change check.
 
+## Default project skills
+
+Project-scoped skills are installed in `.agents/skills/` (Antigravity and Codex) and `.claude/skills/` (Claude Code), and are active by default from now on. Existing SagaShop Authority gates, `MODEL_ROUTING.md` pins, Brazilian Portuguese owner communication, and domain/security rules always take precedence if any skill rule conflicts.
+
+- **i-have-adhd** (`.agents/skills/i-have-adhd/SKILL.md`): Always-on response shape for owner communication (still in Brazilian Portuguese). Lead with the answer or next action, number multi-step tasks, end with one concrete next step, restate progress each turn, use concrete time units, highlight what now works, report errors matter-of-factly (location, cause, fix), cap lists at 5 items per group without dropping required completeness, and omit preamble/recap/filler closers. Turn off only if the user says `"stop adhd mode"` or `"normal mode"`.
+- **ponytail** (`.agents/skills/ponytail/SKILL.md` plus `ponytail-review`, `ponytail-audit`, `ponytail-debt`, `ponytail-gain`, `ponytail-task-to-pr`, `ponytail-help`): Always-on minimal-diff engineering discipline. Solve the full task with the smallest complete change, reuse existing repo helpers and platform primitives first, avoid unrequested abstractions or dependencies, never cut validation/security/tests, and note skipped checks or residual risks concisely.
+- **superpowers** (`.agents/skills/using-superpowers/SKILL.md` and companion workflow skills): Default engineering methodology for brainstorming, planning, TDD, systematic debugging, code review, parallel agents, worktrees, and verification before completion, bounded by SagaShop's approval gates and routing rules.
+- **graphify** (`.agents/skills/graphify/SKILL.md`, `.agents/rules/graphify.md`): When `graphify-out/graph.json` exists, query the knowledge graph (`graphify def`, `callers`, `callees`, `query`, `path`, `explain`, `section`) before broad grep or file reads, and refresh it with `graphify update .` after code changes.
+- **onp-spec-driven** (`.agents/skills/onp-spec-driven/SKILL.md`, `.spec/`, `onpspec.config.json`): Default spec-anchored workflow for specifying, planning, executing, and auditing new features with executable test proof (`node .agents/skills/onp-spec-driven/scripts/onp-spec.mjs`), without overriding existing SagaShop sprint governance.
+- **impeccable** (`.agents/skills/impeccable/SKILL.md`, `.agent/skills/impeccable/SKILL.md`): Default skill for any frontend/UI design, critique, audit, polish, accessibility, or design-system task (not for backend-only work).
+
 ## Handoff entre PCs
 - Quando eu disser **"encerrar sessão"**, atualize o `HANDOFF.md` (estado atual, próximo passo, arquivos em foco, decisões técnicas e pendências de ambiente sem segredos), faça commit e `git push` na branch atual.
 - Quando eu disser **"retomar sessão"**, rode `git pull`, leia o `HANDOFF.md` e o `git log -1 --stat`, resuma onde paramos e aguarde confirmação antes de editar código.

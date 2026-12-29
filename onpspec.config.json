@@ -1,0 +1,15 @@
+{
+  "testCommand": "pnpm run test:unit",
+  "reporter": "exitcode",
+  "testGlobs": [
+    "tests/**",
+    "apps/**/*.test.*",
+    "apps/**/*.spec.*",
+    "packages/**/*.test.*",
+    "packages/**/*.spec.*"
+  ],
+  "srcGlobs": [
+    "apps/**/src/**",
+    "packages/**/src/**"
+  ]
+}
