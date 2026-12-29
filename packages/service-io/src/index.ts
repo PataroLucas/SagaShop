@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { TLSSocket } from 'node:tls'
-import Fastify from 'fastify'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import {
   decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
 } from '@shop/contracts'
@@ -51,6 +51,50 @@ function rejected(operation: HttpOperation, body?: Buffer) {
   return new Failure('invalid_request')
 }
 
+declare module 'fastify' {
+  interface FastifyContextConfig { operation?: HttpOperation, probe?: boolean }
+  interface FastifyRequest { caller: string | null }
+}
+
+function callers(operation: HttpOperation): readonly string[] {
+  const { access } = httpContracts[operation]
+  return typeof access === 'string' ? ['proxy'] : access
+}
+
+function caller(req: FastifyRequest, allowed: readonly string[]) {
+  const socket = req.raw.socket
+  if (!(socket instanceof TLSSocket) || !socket.authorized) return
+  const cert = socket.getPeerX509Certificate()
+  return allowed.find(host => cert?.checkHost(host, { subject: 'never', wildcards: false }) === host)
+}
+
+function send(reply: FastifyReply, result: HttpResponse) {
+  return reply.code(result.status).headers(result.headers ?? {}).send(result.body)
+}
+
+function checkHeaders(req: FastifyRequest) {
+  const { operation, probe } = req.routeOptions.config ?? {}
+  const headers = req.raw.headersDistinct
+  if (headers.host?.length !== 1 || headers.cookie ||
+      ['authorization', 'content-type', 'idempotency-key'].some(name => (headers[name]?.length ?? 0) > 1) ||
+      !req.url.startsWith('/') || req.url.includes('#') || req.url.length > 4096) {
+    throw new Failure('invalid_request')
+  }
+  if (headers['content-encoding']) throw new Failure('unsupported_media')
+  if (!operation && !probe) throw new Failure('not_found')
+  const spec = operation && httpContracts[operation]
+  if (!spec?.body && (headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0)) {
+    throw new Failure('invalid_request')
+  }
+  if (spec && typeof spec.access === 'string' && spec.access !== 'public' &&
+      !/^Bearer [A-Za-z0-9._~+/-]+=*$/i.test(req.headers.authorization ?? '')) {
+    throw new Failure('unauthorized')
+  }
+  if (spec?.body && !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')) {
+    throw new Failure('unsupported_media')
+  }
+}
+
 export async function start(service: 'ordering' | 'inventory' | 'payment', setup: Setup, migration = 2, jobs?: Jobs) {
   const log = (operation: string, outcome: string | number) =>
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: operation === 'startup' ? 'info' : 'warn',
@@ -62,29 +106,48 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   const traces = process.env.SHOP_TELEMETRY === '1' ? new Traces(service, collector(tls)) : undefined
   const db = new Database(service, tls.ca, password, () => log('database', 'connection_error'), traces && new Metrics())
   const peer = peers(service, tls)
+  const routes = setup(db, peer.read)
+  const operations = Object.keys(routes) as HttpOperation[]
+  const allowed = [...new Set(['proxy', ...operations.flatMap(callers)])]
   const app = Fastify({
+    frameworkErrors(_error, req, reply) {
+      // The router can reject a malformed URL before onRequest runs.
+      const result = problem(caller(req, allowed) ? 'invalid_request' : 'forbidden', req.id)
+      send(reply, result)
+    },
     https: { ...tls, requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     logger: false, requestIdHeader: false, genReqId: () => randomUUID().replaceAll('-', ''),
     requestTimeout: 2000, connectionTimeout: 2000, bodyLimit: 32768,
     exposeHeadRoutes: false, forceCloseConnections: 'idle',
   })
+  app.decorateRequest('caller', null)
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
   const requiredVersion = traces ? { ordering: 7, inventory: 6, payment: 5 }[service] : migration
   const exporter = traces && setInterval(() => { void traces.flush() }, 200).unref()
   const spans = new WeakMap<object, Span>()
+  let active = 0
+  const release = () => { active-- }
   app.addHook('onRequest', (req, reply, done) => {
     reply.header('cache-control', 'no-store')
+    const { operation, probe } = req.routeOptions.config ?? {}
+    req.caller = caller(req, operation ? callers(operation) : probe ? ['proxy'] : allowed) ?? null
+    if (!req.caller) return done(new Failure('forbidden'))
     if (!traces) return done()
     const route = req.routeOptions.url
-    const socket = req.raw.socket
     const parents = req.raw.headersDistinct.traceparent
-    const trusted = route === '/internal/v1/availability' && socket instanceof TLSSocket && socket.authorized &&
-      socket.getPeerX509Certificate()?.checkHost('ordering', { subject: 'never', wildcards: false })
     const span = traces.start(route ? req.method + ' ' + route : 'unknown', 'server',
-      trusted && parents?.length === 1 ? parents[0] : undefined)
+      req.caller === 'ordering' && operation && parents?.length === 1 ? parents[0] : undefined)
     spans.set(req, span)
     span.run(done)
+  })
+  app.addHook('onRequest', async (req, reply) => {
+    checkHeaders(req)
+    if (req.routeOptions.config.probe) return
+    if (active >= 32) throw new Failure('retry_later')
+    active++
+    // A parse error or disconnect may prevent the handler from taking ownership.
+    reply.raw.once('close', release)
   })
   app.addHook('onResponse', async (req, reply) => {
     const span = spans.get(req)
@@ -95,67 +158,63 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
       service, operation: req.routeOptions.url ?? 'unknown', outcome, durationMs: reply.elapsedTime,
       requestId: req.id, traceId: span?.traceId ?? req.id }) + '\n')
   })
-  app.setNotFoundHandler(() => { throw new Failure('not_found') })
   app.setErrorHandler((error, req, reply) => {
     const code = error instanceof Failure ? error.code :
       error instanceof Error && 'statusCode' in error ?
         error.statusCode === 413 ? 'body_too_large' : error.statusCode === 415 ? 'unsupported_media' : 'invalid_request'
         : 'unexpected'
     const result = problem(code, spans.get(req)?.traceId ?? req.id, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
-    return reply.code(result.status).headers(result.headers).send(result.body)
+    return send(reply, result)
   })
 
   let draining = false
-  app.get('/live', async () => ({ live: true }))
   async function readiness() {
     if (draining) throw new Failure('retry_later')
     const ready = await db.run('probe', async client => client.query(
       'SELECT 1 FROM foundation.migrations WHERE version = $2 AND current_user = $1 AND current_database() = $1',
       [service, requiredVersion]))
-    if (ready.rowCount !== 1) throw new Failure('retry_later')
+    if (draining || ready.rowCount !== 1) throw new Failure('retry_later')
     return { ready: true }
   }
-  app.get('/ready', readiness)
   if (jobs) await readiness()
   const stopMetrics = traces && await serveMetrics(service, db, traces, tls)
   const background = jobs && workers(db, service, jobs, traces)
-  if (background) app.get('/workers/ready', async () => {
-    if (!background.ready()) throw new Failure('retry_later')
-    return readiness()
-  })
+  const probes = Fastify({ exposeHeadRoutes: false, forceCloseConnections: 'idle', connectionTimeout: 2000 })
+  probes.setErrorHandler((_error, _req, reply) => reply.code(503).send())
+  const checks = {
+    '/live': async () => ({ live: true }),
+    '/ready': readiness,
+    '/workers/ready': async () => {
+      if (!background?.ready()) throw new Failure('retry_later')
+      return readiness()
+    },
+  }
+  for (const [path, check] of Object.entries(checks)) {
+    probes.get(path, check)
+    app.get(path, { config: { probe: true } }, check)
+  }
 
-  const routes = setup(db, peer.read)
-  let active = 0
-  for (const operation of Object.keys(routes) as HttpOperation[]) {
+  for (const operation of operations) {
     const [method, path] = operation.split(' ')
     const { access } = httpContracts[operation]
     const isPublic = typeof access === 'string'
     app.route<{ Params: Record<string, string>, Querystring: Record<string, string>, Body: Buffer }>({
       method: method as 'GET' | 'POST' | 'PUT' | 'DELETE',
       url: path!.replace('{sku}', ':sku').replace('{id}', ':id'),
+      config: { operation },
       async handler(req, reply) {
-        const socket = req.raw.socket
-        const caller = isPublic ? 'proxy' : 'ordering'
-        if (!(socket instanceof TLSSocket) || !socket.authorized ||
-          !socket.getPeerX509Certificate()?.checkHost(caller, { subject: 'never', wildcards: false })) {
-          throw new Failure('forbidden')
-        }
-        if (active >= 32) throw new Failure('retry_later')
-        active++
+        if (reply.raw.destroyed) return
+        reply.raw.off('close', release)
         try {
           const headers: Record<string, string> = {}
           for (const field of ['authorization', 'content-type', 'idempotency-key']) {
-            const values = req.raw.headersDistinct[field]
-            if (values && values.length !== 1) throw new Failure('invalid_request')
-            if (values?.[0] !== undefined) headers[field] = values[0]
+            const value = req.raw.headersDistinct[field]?.[0]
+            if (value !== undefined) headers[field] = value
           }
           const authorization = headers.authorization
-          if (isPublic && !/^Bearer [A-Za-z0-9._~+/-]+=*$/i.test(authorization ?? '')) {
-            throw new Failure('unauthorized')
-          }
           const input = decodeRequest(operation, {
             params: req.params, query: req.query, headers, ...(req.body === undefined ? {} : { body: req.body }),
-          }, caller)
+          }, req.caller!)
           if (!input) throw rejected(operation, req.body)
           // UUID path parameters and PostgreSQL results must agree for response
           // validation and keyed retries, including mixed-case input.
@@ -171,9 +230,9 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
             input, subject, traceId: spans.get(req)?.traceId ?? req.id, key: headers['idempotency-key']?.toLowerCase() ?? '',
           })
           if (!validResponse(input, response)) throw Error('Response failed contract validation')
-          return reply.code(response.status).headers(response.headers ?? {}).send(response.body)
+          return send(reply, response)
         } finally {
-          active--
+          release()
         }
       },
     })
@@ -182,7 +241,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     if (draining) return
     draining = true
     setTimeout(() => process.exit(1), 15000).unref()
-    await Promise.all([app.close(), background?.close(), stopMetrics?.()])
+    await Promise.all([app.close(), probes.close(), background?.close(), stopMetrics?.()])
     peer.close()
     clearInterval(exporter)
     await traces?.close()
@@ -190,6 +249,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   }
   process.once('SIGTERM', close)
   process.once('SIGINT', close)
+  await probes.listen({ host: '127.0.0.1', port: 8080 })
   await app.listen({ host: '0.0.0.0', port: 8443 })
   log('startup', 'listening')
 }
