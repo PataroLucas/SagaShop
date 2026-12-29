@@ -1,0 +1,40 @@
+# Handoff · S3-REV High Findings Remediation (`S3-REV-1` & `S3-REV-2`)
+
+- **Task ID:** `S3-REV-FIX` (mandatory High findings blocking merge from [docs/reviews/s3.md](../reviews/s3.md#s3-rev-independent-review))
+- **Sprint / Phase:** Phase 4 · S3 remediation (unblocking S3–S5 merge; public checkout stays **CLOSED**; no S8 work)
+- **Authorized implementation route:** OpenAI Codex · `gpt-6.3-astra` · `reasoningEffort: xhigh` (explicitly authorized by owner on 2026-12-29 `America/Sao_Paulo` with remote checkpoint pushes for cross-PC continuity)
+- **Checkpoint / push supervisor:** Antigravity · Gemini Neon (separate quota pool; commits and pushes to `origin/fix/s3-rev-high` after every stage and on any Codex quota interruption)
+- **Branch:** `fix/s3-rev-high` (branched from `main` at `181b723`)
+- **Remote:** `origin` (`https://github.com/PataroLucas/SagaShop`)
+- **Status:** `IN_PROGRESS` — initial handoff created; starting Stage 1 (`S3-REV-1`).
+
+## Ordered stages
+
+| Stage | Scope | Target files | Required checks | Status |
+| --- | --- | --- | --- | --- |
+| **Stage 1 · `S3-REV-1`** | Port `S2-F1` pre-body admission into `@shop/service-io` (`onRequest` mTLS peer SAN, `active >= 32`, `Cookie`/`Content-Encoding`/duplicate-header/URL/bodyless-route/Bearer checks), add RFC 9457 `frameworkErrors`, add loopback `127.0.0.1:8080` probe listener and restrict `/live`, `/ready`, `/workers/ready` on `8443` to authorized callers only, plus regressions. | `packages/service-io/src/index.ts`, `packages/service-io/test/*`, `tests/s3/*` | `pnpm check`, `bash tests/s3/check.sh` | `PENDING` |
+| **Stage 2 · `S3-REV-2a`** | Fix `@shop/runtime` & `apps/proxy` S2↔S3 wire/header/error/trace gaps: forward/validate `Idempotency-Key` and `Location`, preserve `422 invalid_quantity` on `PUT /v1/cart/items/{sku}`, unify trace propagation (`traceparent` across S2↔S3 hops while preserving S2 tests), add B3/B4/B5 routes to `apps/proxy/src/main.ts` while keeping S4/S5 checkout routes **CLOSED**. | `packages/runtime/src/{server,transport}.ts`, `apps/proxy/src/main.ts`, `packages/service-io/src/{index,peer}.ts`, unit tests | `pnpm check`, `pnpm test:s2` | `PENDING` |
+| **Stage 3 · `S3-REV-2b`** | Align Compose cert provisioning (`ordering`/`inventory` `serverAuth,clientAuth`), loopback `127.0.0.1:8080` probes, checksummed `002.sql` migrations, and add a live end-to-end S2↔S3 integration test (`proxy` → `identity` + `catalog` + `inventory` + `ordering` for B3/B4/B5, verifying public `/v1/orders` stays `404`). | `infrastructure/compose/{prepare.mjs,init-core.sh}`, `compose.s2.yaml` (or joint overlay), `tests/integration/*` | `pnpm check`, `pnpm test:s2`, `pnpm test:s3`, joint S2+S3 test, `pnpm test:s4` / `pnpm test:s5` regression | `PENDING` |
+
+## Completed checkpoints
+
+- None yet (initial checkpoint before Stage 1).
+
+## Resume instructions on another computer
+
+1. Run:
+   ```bash
+   git fetch origin
+   git checkout -B fix/s3-rev-high origin/fix/s3-rev-high
+   git log -n 5 --stat
+   ```
+2. Read `HANDOFF.md` and `docs/handoffs/S3-REV-FIX.md` (this file).
+3. Ensure Node `26.15.1`, `pnpm@11.29.1`, `openssl` and Docker Compose are available, then run `pnpm install --frozen-lockfile`.
+4. Continue on **OpenAI Codex `gpt-6.3-astra` (`xhigh`)** from the first stage whose status is `PARTIAL` or `PENDING` above.
+5. After all 3 stages pass locally, run independent re-check (`S3-RECHECK` on a non-Codex model family) before merging `fix/s3-rev-high` into `main`.
+
+## Non-goals & preserved constraints
+
+- Do **NOT** open public checkout (`POST /v1/orders`, `GET /v1/orders*`, `POST /v1/orders/{id}/cancel`, `GET /v1/notifications`) on `apps/proxy/src/main.ts` or `apps/ordering/src/api.ts`.
+- Do **NOT** modify existing `.local/*` lab volumes, `shop-s1`, `shop-s2`, or unrelated working-tree files.
+- Never copy or commit secrets, keys, bearer tokens or credentials.

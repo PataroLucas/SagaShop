@@ -1,42 +1,31 @@
-# Handoff — `ecommerce-backend`
+# Handoff — SagaShop (`fix/s3-rev-high`)
 
-> Historical transfer snapshot. The owner subsequently authorized S2. See the [current checkpoint](docs/handoffs/S2.md) and [project state](PROJECT_STATE.md) for local progress and review limits.
+> Checkpoint ativo para continuidade em outro PC. Atualizado automaticamente a cada etapa (e em caso de esgotamento de cota do OpenAI Codex) e enviado via `git push` para `origin/fix/s3-rev-high`.
 
 ## 1. Estado atual
-- **Governança:** Gate 1 (arquitetura) e Gate 2 (apenas **Phase 3 / Sprint S1: `F1–F4`**) aprovados em 2026-12-27. Sprints `S2+` seguem bloqueadas.
-- **Documentação:** Fases 0, 1 e 2 concluídas em `README.md`, `PROJECT_STATE.md`, `TASKS.md`, `ROADMAP.md`, `MODEL_ROUTING.md` e `docs/**`.
-- **F1 (Toolchain/Workspace):** `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `tsconfig.base.json` e `eslint.config.js` (regra `workspace/scope`) implementados. `pnpm check` (`lint`, `typecheck`, `test`, `build`) passou com **25/25 testes** (`packages/contracts/test/messages.test.ts`: 17; `apps/ordering/test/health.test.ts`: 4; `tests/unit/boundaries.test.ts`: 4).
-- **F3 (Contratos — parcial):** `packages/contracts/src/schema.ts` e `packages/contracts/src/messages.ts` implementados (14 tipos de mensagem, `StockUndone` com `priorState` opcional, `lineDigest`, limite 32 KiB).
-- **F4 (Ordering — parcial):** `apps/ordering/src/health.ts` (`/live`, `/ready`, `/workers/ready`, `drain()`, logs sem segredos) e `apps/ordering/src/admission.ts` (`Admission`/`Gate`, reserva para `probe`, alternância `lookup`/`cancel`) implementados e cobertos por testes unitários.
-- **F2 (Infraestrutura — parcial):** `compose.yaml` e `infrastructure/compose/*` criados. Última correção ajustou `infrastructure/compose/start-broker.sh` para corrigir permissão/dono de `/var/lib/rabbitmq/.erlang.cookie` (`eacces`) e recriou o container `broker`.
+- **Branch ativa no remoto:** `fix/s3-rev-high` (baseada em `main` @ `181b723`).
+- **Objetivo atual:** corrigir os 2 achados **High** obrigatórios que bloqueiam merge ([docs/reviews/s3.md](docs/reviews/s3.md#s3-rev-independent-review)):
+  - `S3-REV-1`: admissão pré-corpo em `@shop/service-io` (mTLS peer SAN, limite `active >= 32`, higiene de headers, `frameworkErrors` RFC 9457, isolamento de probes `/live`/`/ready`/`/workers/ready`).
+  - `S3-REV-2`: compatibilidade S2↔S3 (`Idempotency-Key` e `Location` em `@shop/runtime`, `422 invalid_quantity`, propagação de trace `traceparent`, rotas B3/B4/B5 em `apps/proxy`, provisioning/probes/migrations + teste E2E real S2↔S3).
+- **Fronteira preservada:** checkout público (`/v1/orders*`, `/v1/notifications`) permanece **FECHADO**; sem S8.
+- **Rota de implementação:** OpenAI Codex `gpt-6.3-astra` (`xhigh`), supervisionado por Antigravity Gemini Neon para checkpoint + push a cada etapa.
+- **Progresso atual:** Etapa 0 concluída (branch + handoff criados); iniciando **Stage 1 (`S3-REV-1`)**.
 
-## 2. Em andamento / pendente
-- **Ponto de parada:** F2 estava no início da validação em runtime do Compose/Podman; F3 (HTTP) e F4 (`main.ts` + runtime) ainda incompletos.
-- **Próximos passos imediatos (somente S1 / `F1–F4`):**
-  1. **F3:** criar `packages/contracts/src/index.ts` (referenciado por `packages/contracts/package.json`) e contratos/fixtures HTTP (`docs/contracts/http.md`).
-  2. **F4:** criar `apps/ordering/src/main.ts` ligando `health.ts`/`admission.ts` ao PostgreSQL (TLS + checagem `foundation.migrations`), RabbitMQ (AMQPS + recuperação sem derrubar `/ready`) e shutdown gracioso.
-  3. **F2 + integração:** criar `tests/integration/run.mjs` (profile `checks` no `compose.yaml`) e validar em runtime `db`, `broker`, `ordering` e `checks` (TLS, isolamento de bancos/ACLs, bindings, mandatory return/confirm, overflow, persistência e restart).
-  4. Atualizar `docs/handoffs/S1.md` e `PROJECT_STATE.md`, e obter revisão independente de S1 antes de pedir autorização para S2.
+## 2. Etapas e status
+1. **Stage 1 (`S3-REV-1`):** `PENDING` — `@shop/service-io` pré-corpo, `frameworkErrors`, probes e regressões.
+2. **Stage 2 (`S3-REV-2a`):** `PENDING` — `@shop/runtime`, `apps/proxy` (B3/B4/B5 apenas), `422 invalid_quantity` e trace unificado.
+3. **Stage 3 (`S3-REV-2b`):** `PENDING` — Compose/certs/probes/checksum-migrations e teste de integração live S2↔S3.
 
-## 3. Arquivos relevantes
-- **Estado e regras:** `AGENTS.md`, `GEMINI.md`, `CLAUDE.md`, `PROJECT_STATE.md`, `TASKS.md`, `ROADMAP.md`, `MODEL_ROUTING.md`, `docs/handoffs/S1.md`.
-- **F1:** `package.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.node-version`, `tsconfig.base.json`, `eslint.config.js`, `tests/unit/boundaries.test.ts`.
-- **F3:** `packages/contracts/package.json`, `packages/contracts/src/schema.ts`, `packages/contracts/src/messages.ts`, `packages/contracts/test/messages.test.ts`.
-- **F4:** `apps/ordering/package.json`, `apps/ordering/src/health.ts`, `apps/ordering/src/admission.ts`, `apps/ordering/test/health.test.ts`.
-- **F2:** `compose.yaml`, `infrastructure/compose/prepare.mjs`, `infrastructure/compose/init.sh`, `infrastructure/compose/pg_hba.conf`, `infrastructure/compose/rabbitmq.conf`, `infrastructure/compose/start-db.sh`, `infrastructure/compose/start-broker.sh`, `infrastructure/compose/lab.sh`.
+Detalhes completos por etapa, evidências e lista de arquivos em [docs/handoffs/S3-REV-FIX.md](docs/handoffs/S3-REV-FIX.md).
 
-## 4. Decisões técnicas
-- **Modelo fixado para S1:** `AGENTS.md` e `MODEL_ROUTING.md` fixam S1 (`F1–F4`) em `OpenAI Codex gpt-6.3-astra` (`xhigh`), sem fallback para outro modelo/provedor por limite de uso.
-- **Arquitetura (ADRs 001–010):** 5 serviços (Identity, Catalog, Ordering, Inventory, Payment) com PostgreSQL privado por serviço, RabbitMQ (Saga orquestrada + Outbox) e Fastify; sem Redis, Kafka ou gRPC inicialmente.
-- **Isolamento de runtime:** `.node-version` fixa Node `26.15.1` e `package.json` fixa `pnpm@11.29.1` (`engineStrict: true`). No PC anterior foram isolados em `.tools/` (ignorado no Git) porque o host tinha Node 18 e socket Docker bloqueado (`lab.sh` suporta `ENGINE=podman`).
-- **Segurança local:** Postgres exige `hostssl` + `scram-sha-256`; RabbitMQ usa apenas AMQPS (`5671`, `listeners.tcp = none`) com usuários/permissões/topologia gerados por `prepare.mjs` em `definitions.json` dentro de `.local/` (ignorado no Git).
-- **Compatibilidade de mensagens:** `StockUndone` aceita omissão legada de `priorState` e valida pares `(priorState, effect)` quando presente; `ReserveStock` valida ordenação de `lines` por `sku` + SHA-256 em `lineDigest`.
+## 3. Como retomar em outro computador
+```bash
+git fetch origin
+git checkout -B fix/s3-rev-high origin/fix/s3-rev-high
+git log -n 5 --stat
+```
+Depois, leia [HANDOFF.md](HANDOFF.md) e [docs/handoffs/S3-REV-FIX.md](docs/handoffs/S3-REV-FIX.md), rode `pnpm install --frozen-lockfile` (Node `26.15.1`, pnpm `11.29.1`, Docker Compose, OpenSSL) e continue no **OpenAI Codex `gpt-6.3-astra` (`xhigh`)** a partir da primeira etapa marcada como `PARTIAL` ou `PENDING`.
 
-## 5. Pendências de ambiente (outro PC)
-- Não há `.env` nem segredos versionados; certificados e senhas locais ficam em `.local/<lab>/` (gerados localmente).
-- Pré-requisitos no novo PC: **Node `26.15.1`**, **`pnpm@11.29.1`**, **`openssl`**, e **Docker** (ou **Podman** rootless com `ENGINE=podman` + `docker compose` CLI compatível).
-- Comandos ao abrir o repo no novo PC:
-  1. `pnpm install --frozen-lockfile`
-  2. `pnpm check`
-  3. `node infrastructure/compose/prepare.mjs` (exige `packages/contracts/dist/messages.js` compilado pelo passo anterior e `openssl`)
-  4. `sh infrastructure/compose/lab.sh up -d` (ou `ENGINE=podman sh infrastructure/compose/lab.sh up -d`)
+## 4. Pendências de ambiente (sem segredos)
+- Nenhum segredo ou certificado é versionado (`.local/` fica ignorado no Git e é gerado localmente por `prepare.mjs` ou `tests/s3/lab.sh`).
+- Após concluir as 3 etapas, rodar revalidação independente (`S3-RECHECK` em modelo de família diferente do Codex) antes de fazer merge em `main`.
