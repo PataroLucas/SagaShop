@@ -61,6 +61,16 @@ export function decodeRequest(operation: HttpOperation, input: HttpRequest, call
   return { operation, params, query, body: data }
 }
 
+// Classify rejected cart edits only. Never pass a reparsed value to a handler.
+export function requestError(operation: HttpOperation, body?: Uint8Array) {
+  if (operation === 'PUT /v1/cart/items/{sku}' && body) {
+    const value = parseWireBody(body)
+    if (value && typeof value === 'object' && 'qty' in value && typeof value.qty === 'number' &&
+        (!Number.isInteger(value.qty) || value.qty < 1 || value.qty > 99)) return 'invalid_quantity'
+  }
+  return 'invalid_request'
+}
+
 // These cross-field checks run only after the operation schema has validated every item.
 function skus(items: unknown): string[] {
   return (items as { sku: string }[]).map(item => item.sku)

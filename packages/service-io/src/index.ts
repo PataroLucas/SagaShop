@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { TLSSocket } from 'node:tls'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import {
-  decodeRequest, httpContracts, problem, validResponse, type CheckedRequest, type HttpOperation, type HttpResponse,
+  decodeRequest, httpContracts, parseParent, problem, requestError, validResponse,
+  type CheckedRequest, type HttpOperation, type HttpResponse,
 } from '@shop/contracts'
 import { workers, type Jobs } from './workers.js'
 import { Metrics } from './metrics.js'
@@ -12,7 +13,7 @@ import { collector } from './collector.js'
 import { Traces, type Span } from './traces.js'
 import { Database } from './database.js'
 import { Failure } from './failure.js'
-import { peers, type ReadPeer } from './peer.js'
+import { httpTrace, peers, type ReadPeer } from './peer.js'
 
 export type { Consumer } from './workers.js'
 export { receive, Conflict } from './receive.js'
@@ -36,24 +37,9 @@ type Routes = Partial<Record<HttpOperation, Action>>
 export type Setup = (db: Database, read: ReadPeer) => Routes
 type Session = { subject: string, permissions: string[], absoluteExpiresAt: string }
 
-// decodeRequest intentionally returns only null for invalid input. Classify the
-// error for the cart API without ever sending a reparsed value to the handler.
-function rejected(operation: HttpOperation, body?: Buffer) {
-  if (operation === 'PUT /v1/cart/items/{sku}' && body) {
-    try {
-      const value: unknown = JSON.parse(body.toString())
-      if (value && typeof value === 'object' && 'qty' in value && typeof value.qty === 'number' &&
-          (!Number.isInteger(value.qty) || value.qty < 1 || value.qty > 99)) return new Failure('invalid_quantity')
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error
-    }
-  }
-  return new Failure('invalid_request')
-}
-
 declare module 'fastify' {
   interface FastifyContextConfig { operation?: HttpOperation, probe?: boolean }
-  interface FastifyRequest { caller: string | null }
+  interface FastifyRequest { caller: string | null, traceId: string }
 }
 
 function callers(operation: HttpOperation): readonly string[] {
@@ -121,6 +107,9 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     exposeHeadRoutes: false, forceCloseConnections: 'idle',
   })
   app.decorateRequest('caller', null)
+  app.decorateRequest('traceId', '')
+  // Only the joint lab has an edge proxy that resets public trace headers.
+  const trustProxy = process.env.SHOP_TRUST_PROXY_TRACE === '1'
   app.removeAllContentTypeParsers()
   app.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_, body, done) => done(null, body))
   const requiredVersion = traces ? { ordering: 7, inventory: 6, payment: 5 }[service] : migration
@@ -132,12 +121,18 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     reply.header('cache-control', 'no-store')
     const { operation, probe } = req.routeOptions.config ?? {}
     req.caller = caller(req, operation ? callers(operation) : probe ? ['proxy'] : allowed) ?? null
+    req.traceId = req.id
     if (!req.caller) return done(new Failure('forbidden'))
-    if (!traces) return done()
-    const route = req.routeOptions.url
     const parents = req.raw.headersDistinct.traceparent
-    const span = traces.start(route ? req.method + ' ' + route : 'unknown', 'server',
-      req.caller === 'ordering' && operation && parents?.length === 1 ? parents[0] : undefined)
+    const trusted = req.caller === 'ordering' || (req.caller === 'proxy' && trustProxy)
+    const parent = operation && trusted && parents?.length === 1 ? parents[0] : undefined
+    if (!traces) {
+      req.traceId = parseParent(parent)?.traceId ?? req.id
+      return httpTrace.run(req.traceId, done)
+    }
+    const route = req.routeOptions.url
+    const span = traces.start(route ? req.method + ' ' + route : 'unknown', 'server', parent)
+    req.traceId = span.traceId
     spans.set(req, span)
     span.run(done)
   })
@@ -156,14 +151,14 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     db.metrics?.http(req.method, req.routeOptions.url ?? 'unknown', outcome, reply.elapsedTime)
     process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: outcome >= 500 ? 'error' : 'info',
       service, operation: req.routeOptions.url ?? 'unknown', outcome, durationMs: reply.elapsedTime,
-      requestId: req.id, traceId: span?.traceId ?? req.id }) + '\n')
+      requestId: req.id, traceId: req.traceId }) + '\n')
   })
   app.setErrorHandler((error, req, reply) => {
     const code = error instanceof Failure ? error.code :
       error instanceof Error && 'statusCode' in error ?
         error.statusCode === 413 ? 'body_too_large' : error.statusCode === 415 ? 'unsupported_media' : 'invalid_request'
         : 'unexpected'
-    const result = problem(code, spans.get(req)?.traceId ?? req.id, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
+    const result = problem(code, req.traceId, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
     return send(reply, result)
   })
 
@@ -215,7 +210,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
           const input = decodeRequest(operation, {
             params: req.params, query: req.query, headers, ...(req.body === undefined ? {} : { body: req.body }),
           }, req.caller!)
-          if (!input) throw rejected(operation, req.body)
+          if (!input) throw new Failure(requestError(operation, req.body))
           // UUID path parameters and PostgreSQL results must agree for response
           // validation and keyed retries, including mixed-case input.
           if (input.params.id) input.params.id = input.params.id.toLowerCase()
@@ -227,7 +222,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
             subject = session.subject.toLowerCase()
           }
           const response = await routes[operation]!({
-            input, subject, traceId: spans.get(req)?.traceId ?? req.id, key: headers['idempotency-key']?.toLowerCase() ?? '',
+            input, subject, traceId: req.traceId, key: headers['idempotency-key']?.toLowerCase() ?? '',
           })
           if (!validResponse(input, response)) throw Error('Response failed contract validation')
           return send(reply, response)

@@ -1,20 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomBytes } from 'node:crypto'
-import type { Envelope } from '@shop/contracts'
+import { parseParent, type Parent, type Envelope } from '@shop/contracts'
 import type { Owner } from './outbox.js'
 
 const kinds = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 }
 type Kind = keyof typeof kinds
-type Parent = { traceId: string, spanId: string, sampled: boolean }
 const context = new AsyncLocalStorage<Span>()
 export const activeSpan = () => context.getStore()
-
-export function parseParent(value: unknown): Parent | undefined {
-  if (typeof value !== 'string' || value.length !== 55) return
-  const match = /^00-([0-9a-f]{32})-([0-9a-f]{16})-(00|01)$/.exec(value)
-  if (!match || /^0+$/.test(match[1]!) || /^0+$/.test(match[2]!)) return
-  return { traceId: match[1]!, spanId: match[2]!, sampled: match[3] === '01' }
-}
 
 const attribute = (key: string, value: string) => ({ key, value: { stringValue: value } })
 const nanos = () => BigInt(Date.now()) * 1_000_000n

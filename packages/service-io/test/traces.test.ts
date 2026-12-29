@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { Traces, activeSpan, parseParent } from '../src/traces.js'
+import { parseParent } from '@shop/contracts'
+import { Traces, activeSpan } from '../src/traces.js'
 
 const parent = '00-11111111111111111111111111111111-2222222222222222-01'
 

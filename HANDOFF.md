@@ -3,11 +3,11 @@
 Phase 4 · S3 · `IN_PROGRESS` · 2026-12-29 (America/Sao_Paulo)
 OpenAI Codex · `gpt-6.3-astra` · requested effort `xhigh` · branch `fix/s3-rev-high` from `181b723`.
 
-**1B** · Verified the admission and loopback regressions with real PostgreSQL and mTLS in `shop-s3-97c441e237bbbb56`.
+**2A** · Validated and forwarded keyed requests and single contract-approved Location headers. Shared the cart error classifier and W3C parser across both adapters. The edge resets incoming traces. The joint Compose lab must set `SHOP_TRUST_PROXY_TRACE=1` for authenticated proxy hops. Private fixtures retain their existing trace boundary.
 
-`bash tests/s3/check.sh` passed with 171 isolated unit tests, 22 integration tests and one advisory test. Both loopback checks passed. Container, network and volume inventories matched the starting snapshot. The separate skills commit `20564d0` was already on the remote.
+The isolated HTTPS probe went from five 400s to 201, 400, 400, 422 and 422 for valid, duplicate, malformed keys and quantities 0 and 100. All eight targeted tests and `pnpm check` passed (186 tests in 17 files, lint, strict types and nine builds).
 
-**Next action** · 2A · Verify and fix key, Location, cart error and trace propagation.
+**Next action** · 2B · Add the six B3–B5 proxy routes and verify that all five checkout and notification routes still give 404.
 
 ## Resume on another PC
 

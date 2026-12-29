@@ -1,7 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { Agent, request } from 'node:https'
-import { decodeRequest, readResponse, type HttpRequest } from '@shop/contracts'
+import { decodeRequest, readResponse, traceparent, type HttpRequest } from '@shop/contracts'
 import { activeSpan } from './traces.js'
 import { Failure } from './failure.js'
+
+// HTTP correlation must also work without the optional OTLP collector and schema.
+export const httpTrace = new AsyncLocalStorage<string>()
 
 const targets = {
   'POST /internal/v1/introspect': ['identity', 250],
@@ -20,7 +24,9 @@ export function peers(service: string, tls: { ca: Buffer, key: Buffer, cert: Buf
     const [method, template] = operation.split(' ')
     const path = template!.replace('{sku}', checked.params.sku ?? '')
     const span = activeSpan()?.child(operation, 'client')
-    const headers = span ? { ...input.headers, traceparent: span.header } : input.headers
+    const traceId = httpTrace.getStore()
+    const parent = span?.header ?? (traceId && traceparent(traceId))
+    const headers = parent ? { ...input.headers, traceparent: parent } : input.headers
     return new Promise<unknown>((resolve, reject) => {
       const req = request({ agent, host, port: 8443, path, method, headers,
         signal: AbortSignal.timeout(timeout),

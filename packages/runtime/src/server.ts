@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { TLSSocket } from 'node:tls'
 import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
-import { decodeRequest, httpContracts, problem, validResponse, type HttpOperation, type HttpResponse } from '@shop/contracts'
+import { decodeRequest, httpContracts, parseParent, problem, requestError, validResponse, type HttpOperation, type HttpResponse } from '@shop/contracts'
 import { credentials, maxBytes, type Context } from './transport.js'
 import { log } from './log.js'
 import { Capacity } from './permits.js'
@@ -48,17 +48,17 @@ function admission(service: Service) {
   return (req: FastifyRequest, operation?: HttpOperation): HttpResponse | undefined => {
     const allowed = operation ? callers(operation) : peers
     const caller = edge ? 'proxy' : req.raw.socket instanceof TLSSocket && peer(req.raw.socket, allowed)
-    const trace = req.headers['x-trace-id']
-    req.traceId = !edge && caller && typeof trace === 'string' && /^[a-f0-9]{32}$/.test(trace) ? trace : newId()
+    const headers = req.raw.headersDistinct
+    const parent = headers.traceparent?.length === 1 && parseParent(headers.traceparent[0])
+    req.traceId = !edge && caller && parent ? parent.traceId : newId()
     const retryAfter = service.limit?.(req.ip, operation)
     if (retryAfter) return problem('rate_limited', req.traceId, { retryAfter })
     if (!caller) return problem('forbidden', req.traceId)
     req.caller = caller
 
-    const headers = req.raw.headersDistinct
     if ((edge && !/^(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(req.headers.host ?? '')) ||
         headers.host?.length !== 1 || headers.cookie ||
-        (headers.authorization?.length ?? 0) > 1 || (headers['content-type']?.length ?? 0) > 1 ||
+        ['authorization', 'content-type', 'idempotency-key'].some(name => (headers[name]?.length ?? 0) > 1) ||
         !req.url.startsWith('/') || req.url.includes('#') || req.url.length > 4096) {
       return problem('invalid_request', req.traceId)
     }
@@ -136,12 +136,16 @@ async function start(service: Service) {
         const headers: Record<string, string> = {}
         if (req.headers.authorization !== undefined) headers.authorization = authorization
         if (req.headers['content-type']) headers['content-type'] = req.headers['content-type']
+        const idempotencyKey = req.raw.headersDistinct['idempotency-key']?.[0]
+        if (idempotencyKey !== undefined) headers['idempotency-key'] = idempotencyKey
+        const body = spec.body && Buffer.isBuffer(req.body) ? req.body : undefined
         const checked = decodeRequest(operation, {
           params: req.params as Record<string, string>, query: req.query as Record<string, string>, headers,
-          ...(spec.body && Buffer.isBuffer(req.body) && { body: req.body }),
+          ...(body && { body }),
         }, req.caller)
-        if (!checked) return send(reply, problem('invalid_request', req.traceId))
-        const result = await handle({ ...checked, authorization, traceId: req.traceId })
+        if (!checked) return send(reply, problem(requestError(operation, body), req.traceId))
+        const result = await handle({ ...checked, authorization, traceId: req.traceId,
+          ...(spec.key && idempotencyKey && { idempotencyKey }) })
         return send(reply, validResponse(checked, result) ? result : problem('unexpected', req.traceId))
       },
     })
