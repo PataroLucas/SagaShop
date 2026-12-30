@@ -12,7 +12,7 @@ import { serveMetrics } from './scrape.js'
 import { collector } from './collector.js'
 import { Traces, type Span } from './traces.js'
 import { Database } from './database.js'
-import { Failure } from './failure.js'
+import { Failure, httpProblem } from './failure.js'
 import { httpTrace, peers, type ReadPeer } from './peer.js'
 
 export type { Consumer } from './workers.js'
@@ -153,14 +153,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
       service, operation: req.routeOptions.url ?? 'unknown', outcome, durationMs: reply.elapsedTime,
       requestId: req.id, traceId: req.traceId }) + '\n')
   })
-  app.setErrorHandler((error, req, reply) => {
-    const code = error instanceof Failure ? error.code :
-      error instanceof Error && 'statusCode' in error ?
-        error.statusCode === 413 ? 'body_too_large' : error.statusCode === 415 ? 'unsupported_media' : 'invalid_request'
-        : 'unexpected'
-    const result = problem(code, req.traceId, { retryAfter: 1, status: error instanceof Failure ? 502 : 500 })
-    return send(reply, result)
-  })
+  app.setErrorHandler((error, req, reply) => send(reply, httpProblem(error, req.traceId)))
 
   let draining = false
   async function readiness() {
