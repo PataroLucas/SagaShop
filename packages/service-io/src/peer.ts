@@ -16,7 +16,8 @@ const targets = {
 type Read = keyof typeof targets
 
 export function peers(service: string, tls: { ca: Buffer, key: Buffer, cert: Buffer }) {
-  const agent = new Agent({ ...tls, keepAlive: true, maxSockets: 16, maxFreeSockets: 4 })
+  const agent = new Agent({ ...tls, minVersion: 'TLSv1.2', rejectUnauthorized: true,
+    keepAlive: true, maxSockets: 16, maxFreeSockets: 4 })
   async function read(operation: Read, input: HttpRequest) {
     const checked = decodeRequest(operation, input, service)
     if (!checked) throw new Failure('invalid_request')

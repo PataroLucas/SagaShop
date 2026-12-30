@@ -48,6 +48,22 @@ The owner reported that Gemini had no remaining allowance for S3-RECHECK and onl
 
 The owner then authorized local recording on OpenAI Codex `gpt-6.3-astra` at `reasoningEffort=xhigh`. Codex ran on that model and effort, rebuilt the workspace with `pnpm check` (193/193 tests) and committed the reviewed sources and seven regression cases as `49524a41be3147b292c64aec60cc6e8f26c2f45d`. Both Medium findings are **CLOSED** within the [verified scope](docs/reviews/s3.md#s3-medium-independent-verification). Merge requirements are unchanged.
 
+### S3 Low corrections
+
+2026-12-29 · Phase 4 · S3. The owner authorized [S3-REV-5 and S3-REV-7](docs/reviews/s3.md#s3-low-corrections) only. The delegated implementation task requested OpenAI Codex `gpt-6.3-astra` at `xhigh`. The implementation worker ran on OpenAI Codex `gpt-6.3-astra` at `xhigh`. Local checks are internal.
+
+### S3 Low independent verification
+
+2026-12-29 · Phase 4 · S3. Antigravity Gemini Neon XHigh (`N-xhigh`) [independently reviewed the initial corrections](docs/reviews/s3.md#s3-low-independent-verification) over `9bde4df`. `S3-REV-5` received **PASS** with a clean local rebuild and commit required for closure. `S3-REV-7` received **FAIL** because active keep-alive sockets could outlast the shutdown deadline.
+
+The [keep-alive correction](docs/reviews/s3.md#s3-rev-7-keep-alive-correction) and clean rebuild ran on the requested OpenAI Codex `gpt-6.3-astra` at `xhigh`. These checks are internal.
+
+### S3 Low independent recheck
+
+2026-12-29 · Phase 4 · S3. The owner authorized the independent recheck of the fixes implemented by OpenAI Codex `gpt-6.3-astra` at `xhigh`. T3 requested `gemini-4-neon` and recorded execution on Antigravity Gemini Neon XHigh (`gemini-4-neon-xhigh`). The [final recheck](docs/reviews/s3.md#s3-low-independent-recheck) returned **PASS** for `S3-REV-7` and confirmed **PASS** without regression for `S3-REV-5`. The S4–S7 suites were not run for these fixes.
+
+The owner authorized commit and push. OpenAI Codex ran on the requested `gpt-6.3-astra` at `xhigh` and committed the reviewed sources and regression tests unchanged. `S3-REV-5` and `S3-REV-7` are **CLOSED** at `fd8c44b1ea05270a9bb968d8283d6a94e57a05c5`. Closure uses the recorded local and independent checks. `S3-REV-6` remains **OPEN** for S8.
+
 ## Planning snapshot
 
 Snapshot taken on 2026-12-27 before 21:00 America/Sao_Paulo. Planning profile `CODEX_PRIORITY_MULTI_PROVIDER`. The owner-reported reset corresponds to 2026-12-28 00:00 UTC. This is a scheduling boundary, not evidence of renewal.

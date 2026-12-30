@@ -19,17 +19,19 @@ it.each([0, 1.25, 100000001, Number.MAX_SAFE_INTEGER + 1])('rejects invalid unit
   expect(() => priceCart([{ sku: 'X', qty: 1 }], [{ ...offer, unitCents }])).toThrow('invalid_amount')
 })
 
-it('resets only expired subject windows at the minute boundary', () => {
+it('rounds the remaining seconds up and resets only expired subject windows', () => {
   const time = vi.spyOn(performance, 'now').mockReturnValue(0)
   try {
     const admit = minuteLimit(1)
     admit('first')
-    time.mockReturnValue(59999)
+    for (const [now, retryAfter] of [[0, 60], [17999, 43], [18000, 42], [59999, 1]] as const) {
+      time.mockReturnValue(now)
+      expect(() => admit('first')).toThrow(expect.objectContaining({ code: 'rate_limited', retryAfter }))
+    }
     admit('second')
-    expect(() => admit('first')).toThrow('rate_limited')
     time.mockReturnValue(60000)
     admit('first')
-    expect(() => admit('second')).toThrow('rate_limited')
+    expect(() => admit('second')).toThrow(expect.objectContaining({ code: 'rate_limited', retryAfter: 60 }))
   } finally {
     time.mockRestore()
   }

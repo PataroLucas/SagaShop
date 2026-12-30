@@ -15,7 +15,9 @@ export function minuteLimit(limit: number) {
       bucket = { until: now + 60000, count: 0 }
       windows.set(subject, bucket)
     }
-    if (bucket.count >= limit) throw new Failure('rate_limited')
+    if (bucket.count >= limit) {
+      throw new Failure('rate_limited', { retryAfter: Math.ceil((bucket.until - now) / 1000) })
+    }
     bucket.count++
   }
 }
