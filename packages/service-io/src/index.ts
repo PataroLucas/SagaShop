@@ -82,9 +82,10 @@ function checkHeaders(req: FastifyRequest) {
 }
 
 export async function start(service: 'ordering' | 'inventory' | 'payment', setup: Setup, migration = 2, jobs?: Jobs) {
-  const log = (operation: string, outcome: string | number) =>
-    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level: operation === 'startup' ? 'info' : 'warn',
-      service, operation, outcome }) + '\n')
+  const log = (operation: string, outcome: string) => {
+    const level = outcome === 'failed' ? 'error' : operation === 'database' ? 'warn' : 'info'
+    process.stdout.write(JSON.stringify({ time: new Date().toISOString(), level, service, operation, outcome }) + '\n')
+  }
   const file = (name: string) => readFileSync('/run/shop/' + name)
   const tls = { ca: file('ca.crt'), cert: file('server.crt'), key: file('server.key') }
   const password = file('db').toString().trim()
@@ -95,7 +96,11 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   const routes = setup(db, peer.read)
   const operations = Object.keys(routes) as HttpOperation[]
   const allowed = [...new Set(['proxy', ...operations.flatMap(callers)])]
+  const serverOptions = {
+    connectionTimeout: 2000, keepAliveTimeout: 5000, exposeHeadRoutes: false, forceCloseConnections: 'idle',
+  } as const
   const app = Fastify({
+    ...serverOptions,
     frameworkErrors(_error, req, reply) {
       // The router can reject a malformed URL before onRequest runs.
       const result = problem(caller(req, allowed) ? 'invalid_request' : 'forbidden', req.id)
@@ -103,8 +108,7 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
     },
     https: { ...tls, requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     logger: false, requestIdHeader: false, genReqId: () => randomUUID().replaceAll('-', ''),
-    requestTimeout: 2000, connectionTimeout: 2000, bodyLimit: 32768,
-    exposeHeadRoutes: false, forceCloseConnections: 'idle',
+    requestTimeout: 2000, bodyLimit: 32768,
   })
   app.decorateRequest('caller', null)
   app.decorateRequest('traceId', '')
@@ -167,7 +171,14 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   if (jobs) await readiness()
   const stopMetrics = traces && await serveMetrics(service, db, traces, tls)
   const background = jobs && workers(db, service, jobs, traces)
-  const probes = Fastify({ exposeHeadRoutes: false, forceCloseConnections: 'idle', connectionTimeout: 2000 })
+  const probes = Fastify(serverOptions)
+  // A request still in flight when close() reaps idle sockets must not start another keep-alive wait.
+  async function closeOnDrain(_req: FastifyRequest, reply: FastifyReply, payload: unknown) {
+    if (draining) reply.header('connection', 'close')
+    return payload
+  }
+  app.addHook('onSend', closeOnDrain)
+  probes.addHook('onSend', closeOnDrain)
   probes.setErrorHandler((_error, _req, reply) => reply.code(503).send())
   const checks = {
     '/live': async () => ({ live: true }),
@@ -228,12 +239,31 @@ export async function start(service: 'ordering' | 'inventory' | 'payment', setup
   async function close() {
     if (draining) return
     draining = true
-    setTimeout(() => process.exit(1), 15000).unref()
-    await Promise.all([app.close(), probes.close(), background?.close(), stopMetrics?.()])
-    peer.close()
+    let failed = false
+    function fail() {
+      process.exitCode = 1
+      if (!failed) log('shutdown', 'failed')
+      failed = true
+    }
+    // A pending close promise alone cannot keep Node alive after the sockets drain.
+    const deadline = setTimeout(() => { fail(); process.exit(1) }, 15000)
+    async function attempt(stop: () => void | Promise<unknown>) {
+      try { await stop() } catch { fail() }
+    }
+    // Drain all users of the shared resources even if one close fails.
+    await Promise.all([
+      attempt(() => app.close()), attempt(() => probes.close()),
+      attempt(() => background?.close()), attempt(() => stopMetrics?.()),
+    ])
     clearInterval(exporter)
-    await traces?.close()
-    await db.close()
+    await attempt(peer.close)
+    await attempt(() => traces?.close())
+    await attempt(() => db.close())
+    if (failed) deadline.unref()
+    else {
+      clearTimeout(deadline)
+      log('shutdown', 'stopped')
+    }
   }
   process.once('SIGTERM', close)
   process.once('SIGINT', close)
